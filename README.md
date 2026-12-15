@@ -1,5 +1,11 @@
 # Ciência LOL
 
+[![Baixar para Windows](https://img.shields.io/badge/Baixar-Windows%2010%20e%2011-c9a24b?style=for-the-badge&logo=windows)](https://sattesrocha.github.io/ciencialol/)
+
+![Ciência LOL – Edição de Natal](site/og-natal.jpg)
+
+> 🎄 **Edição de Natal no ar!** Dois estilos (Branco e Noite), trilha natalina, Roleta do Noel e wallpapers animados.
+
 Versão oficial do Ciência LOL: roleta de builds fora do comum ("ciências") para League of Legends, com salas online
 entre amigos e importação de runas, feitiços e itens direto no cliente do LoL.
 App para Windows feito em **Go + WebView2**, com a interface em HTML/CSS/JS.
@@ -16,7 +22,10 @@ O próprio app avisa quando sai versão nova e se atualiza sozinho.
 - **✋ Freedom**: sala online em que cada um escolhe o campeão (pode ser surpresa) e puxa a build
   da Biblioteca, das suas últimas partidas ou a mais usada no op.gg.
 - **Importar pro LoL**: coloca runas, feitiços e conjunto de itens no cliente do LoL aberto no PC.
-- Biblioteca de ciências, histórico, rankings e tema de Halloween.
+- Biblioteca de ciências, histórico, rankings e temas de Natal e Halloween.
+- Controle pelo celular: aceite automático da fila, ban e pick.
+
+Curte o estilo *Ultimate Bravery* (build aleatória)? O Ciência LOL é a versão pra jogar em grupo, com builds testadas pela comunidade.
 
 ## Compilar
 Requer Go 1.24+ (no Windows, ou cruzado de outro sistema):
