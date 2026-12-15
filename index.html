@@ -54,6 +54,19 @@ h2{font-family:var(--display);color:var(--gold2);font-size:clamp(26px,3.4vw,36px
 .love{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
 .love p{margin:0 0 14px;font-size:16.5px}
 .love p b{color:var(--gold2)}
+.xm{position:relative;border-radius:18px;padding:28px;background:linear-gradient(160deg,#0b2a22,#3a0a12 75%);border:1px solid #7a1622;overflow:hidden}
+.xm::after{content:"🎄";position:absolute;right:-8px;bottom:-16px;font-size:120px;opacity:.16;transform:rotate(-10deg)}
+.xm::before{content:"";position:absolute;left:0;right:0;top:0;height:14px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 14' preserveAspectRatio='none'%3E%3Cpath d='M0 0H300V6Q286 13 270 8T236 10T200 7T164 11T128 6T92 10T58 7T26 11T0 6z' fill='%23f4fbff'/%3E%3C/svg%3E") no-repeat center/100% 100%;opacity:.92}
+.xm h3{margin:8px 0 8px;font-family:var(--display);color:#ffd36b;font-size:22px}
+.xm p{margin:0 0 10px;color:#f3e6e0;font-size:15px;position:relative;z-index:1}
+.xm .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;position:relative;z-index:1}
+.xm .tags span{font-size:12.5px;padding:4px 10px;border-radius:999px;background:rgba(255,79,94,.14);border:1px solid rgba(255,120,130,.45);color:#ffd8db}
+.xm .walls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;position:relative;z-index:1}
+.xm .walls figure{margin:0}
+.xm .walls img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;border:1px solid rgba(255,211,107,.45);display:block}
+.xm .walls figcaption{font-size:12px;color:#ffd8db;margin-top:4px;text-align:center}
+.xm .foot{font-size:13px;color:#cdb8b2;margin-top:12px;position:relative;z-index:1}
+#neve{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
 .hw{position:relative;border-radius:18px;padding:28px;background:linear-gradient(160deg,#1c0f2e,#2a1408 70%);border:1px solid #5a3a1c;overflow:hidden}
 .hw::after{content:"🎃";position:absolute;right:-6px;bottom:-14px;font-size:120px;opacity:.18;transform:rotate(-12deg)}
 .hw h3{margin:0 0 8px;font-family:var(--display);color:#ffb35c;font-size:22px}
@@ -117,7 +130,7 @@ footer p{margin:6px 0;max-width:780px}
 
   <div class="hero">
     <div>
-      <span class="kicker">🧪 Pra jogar com os amigos</span>
+      <span class="kicker">🎄 Edição de Natal no ar · pra jogar com os amigos</span>
       <h1>Ciência LOL</h1>
       <p class="lead">A roleta de builds fora do meta pra League of Legends. Sorteiem juntos numa sala online, importem a build direto pro LoL com um clique e descubram se a ciência deu certo.</p>
       <div class="cta">
@@ -140,10 +153,16 @@ footer p{margin:6px 0;max-width:780px}
       <p>O Ciência LOL nasceu de uma ideia simples: <b>LoL fica muito mais divertido quando ninguém leva o meta tão a sério</b>. Em vez de copiar a build de sempre, a roleta escolhe um experimento, vocês testam juntos e riem do resultado, ganhando ou perdendo.</p>
       <p>Tudo é feito por fã, pra fã, de graça e sem anúncios. O app está em <b>fase de teste fechado</b>: cada sugestão vira melhoria, e cada partida estranha vira história pra contar.</p>
     </div>
-    <div class="hw">
-      <h3>Teste fechado assombrado</h3>
-      <p>Durante os testes a gente não resistiu e criou um <b>tema de Halloween</b> completo: o app inteiro muda de cara, com morcegos, abóboras, música de fundo, uma roleta assombrada e algumas surpresas que é melhor descobrir jogando. Dá pra ligar e desligar quando quiser.</p>
-      <div class="tags"><span>🦇 visual temático</span><span>🎵 trilha própria</span><span>🕸️ roleta assombrada</span><span>👻 sustos surpresa</span><span>🖼️ wallpaper animado</span></div>
+    <div class="xm">
+      <h3>🎄 Edição de Natal</h3>
+      <p>O app entrou no clima: <b>neve caindo</b>, <b>pisca-pisca</b>, árvore iluminada, o <b>trenó do Papai Noel</b> cruzando o céu e neve acumulada nos cards. Dá pra escolher entre dois estilos, <b>Branco</b> (tudo nevado e claro) ou <b>Noite</b> (aurora e lua cheia), e ligar ou desligar quando quiser.</p>
+      <p>Tem trilha de Natal no fundo (dá pra pular e voltar música), a <b>Roleta do Noel</b> no sorteio, uma roleta da prenda natalina e um <b>convidado especial</b> que aparece pra desejar feliz Natal.</p>
+      <div class="tags"><span>❄️ dois estilos</span><span>🎵 trilha de Natal</span><span>🎅 Roleta do Noel</span><span>🎁 prenda natalina</span><span>🐀 convidado especial</span><span>🖼️ wallpapers animados</span></div>
+      <div class="walls">
+        <figure><img src="ui/wall/ciencia-natal-branco.jpg" alt="Wallpaper Natal Branco: árvore iluminada, montanhas nevadas e o título Ciência LOL em vermelho" loading="lazy"><figcaption>Wallpaper Natal Branco</figcaption></figure>
+        <figure><img src="ui/wall/ciencia-natal-noite.jpg" alt="Wallpaper Natal Noite: aurora, lua cheia, vila nevada e o título Ciência LOL dourado" loading="lazy"><figcaption>Wallpaper Natal Noite</figcaption></figure>
+      </div>
+      <p class="foot">🎃 O tema de Halloween continua lá, pra quem quiser voltar pro clima assombrado.</p>
     </div>
   </div>
 </section>
@@ -193,7 +212,7 @@ footer p{margin:6px 0;max-width:780px}
         <div class="feat"><div class="ic">🏆</div><h4>Histórico e rankings</h4><p>Marque se ganhou ou perdeu e acompanhe quem é o melhor cientista e qual ciência mais deu certo.</p>
           <ul><li>Rankings por semana, mês ou sempre</li><li>Estatísticas da partida: KDA, dano, ouro, CS e visão</li><li>A ciência mais quente da semana no Início</li></ul></div>
         <div class="feat"><div class="ic">😈</div><h4>Prendas</h4><p>Quando o time inteiro perde, a roleta escolhe quem paga a prenda. E às vezes vem a temida prenda suprema, que alguém paga junto.</p></div>
-        <div class="feat"><div class="ic">🖼️</div><h4>Wallpapers e temas</h4><p>Papel de parede do Ciência LOL pro Windows, incluindo o de Halloween animado, e o tema de Halloween pra ligar quando quiser.</p></div>
+        <div class="feat"><div class="ic">🖼️</div><h4>Wallpapers e temas</h4><p>Papéis de parede do Ciência LOL pro Windows, com versões animadas de Natal (Branco e Noite) e de Halloween, e os temas de Natal e Halloween pra ligar quando quiser.</p></div>
       </div>
     </div>
 
@@ -262,5 +281,22 @@ footer p{margin:6px 0;max-width:780px}
     <p>Ciência LOL isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, League of Legends and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
   </div>
 </footer>
+<canvas id="neve" aria-hidden="true"></canvas>
+<script>
+// neve de Natal (leve; desliga para quem pediu menos movimento)
+(function(){
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cv=document.getElementById('neve'), c=cv.getContext('2d'); let W,H,fl=[];
+  const fit=()=>{ const d=Math.min(2,devicePixelRatio||1); W=innerWidth; H=innerHeight; cv.width=W*d; cv.height=H*d; c.setTransform(d,0,0,d,0,0); };
+  fit(); addEventListener('resize',fit);
+  const n=innerWidth<600?45:90;
+  for(let i=0;i<n;i++){ const z=Math.random(); fl.push({x:Math.random()*W,y:Math.random()*H,z,r:.8+z*2.2,v:14+z*36,ph:Math.random()*6.3,a:.25+z*.5}); }
+  let t0=performance.now();
+  (function tick(t){ const dt=Math.min(.05,(t-t0)/1000); t0=t; c.clearRect(0,0,W,H);
+    for(const f of fl){ f.y+=f.v*dt; f.ph+=dt*(.6+f.z); f.x+=Math.cos(f.ph)*10*dt; if(f.y>H+5){ f.y=-5; f.x=Math.random()*W; }
+      c.globalAlpha=f.a; c.beginPath(); c.arc(f.x,f.y,f.r,0,6.283); c.fillStyle='#fff'; c.fill(); }
+    requestAnimationFrame(tick); })(t0);
+})();
+</script>
 </body>
 </html>
