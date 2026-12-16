@@ -68,6 +68,7 @@ func main() {
 	opggInit(dir)
 	lcuLogInit(dir)
 	remoteInit(dir)
+	overlayInit(dir)
 	// se o programa der erro e fechar, guarda o motivo e avisa (em vez de sumir sem explicação)
 	defer func() {
 		if r := recover(); r != nil {
@@ -216,6 +217,14 @@ func main() {
 		}
 		remote.setCiencia(c)
 		return true, nil
+	})
+	bindAsync(w, "overlayGet", func(a []string) (any, error) { return overlay.config(), nil })
+	bindAsync(w, "overlaySet", func(a []string) (any, error) {
+		var c ovConfig
+		if err := json.Unmarshal([]byte(arg(a, 0)), &c); err != nil {
+			return nil, errors.New("configuração inválida")
+		}
+		return overlay.setConfig(c), nil
 	})
 	bindAsync(w, "staffCheck", func(a []string) (any, error) { return staffCheck(arg(a, 0)), nil })
 	bindAsync(w, "staffSign", func(a []string) (any, error) { return staffSign(arg(a, 0), arg(a, 1)) })

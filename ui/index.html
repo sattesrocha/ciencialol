@@ -3559,6 +3559,7 @@ async function renderCelular(){
   clearInterval(CEL.t); CEL.t=setInterval(()=>{ if($("#v-celular").classList.contains("on")) celRefresh(); else clearInterval(CEL.t); }, 1500);
   let inf; try{ inf=await window.remoteInfo(); }catch(e){ $("#celBox").innerHTML=`<div class="empty">Não deu pra abrir: ${esc(e.message||e)}</div>`; return; }
   CEL.inf=inf; const a=inf.view.auto||{};
+  let ov={on:true,loading:true,metrics:true,items:true,skills:true}; try{ if(window.overlayGet) ov=await window.overlayGet(); }catch(e){}
   $("#celBox").innerHTML=`<div class="cel-grid">
     <div>
       <div class="card cel-card"><h3>📱 Controle pelo celular</h3>
@@ -3580,7 +3581,7 @@ async function renderCelular(){
       <div class="card cel-card" style="margin-top:16px"><h3>🧪 Ciência sorteada</h3><div id="celCz"></div></div>
       <div class="card cel-card" style="margin-top:16px"><h3>📜 O que aconteceu</h3><div class="cel-log" id="celLog"></div></div>
     </div>
-    <div class="card cel-card"><h3>🤖 Modo automático</h3>
+    <div><div class="card cel-card"><h3>🤖 Modo automático</h3>
       <p class="note" style="margin:0 0 8px">Funciona mesmo sem o celular, com o app aberto.</p>
       <label class="opt"><input type="checkbox" data-celk="autoAccept" ${a.autoAccept?"checked":""}><span class="sw"></span><span>Aceitar a partida sozinho<small>Assim que a fila estourar</small></span></label>
       <label class="opt"><input type="checkbox" data-celk="autoSelect" ${a.autoSelect?"checked":""}><span class="sw"></span><span>Banir/escolher sozinho<small>Se você não agir até faltar o tempo abaixo</small></span></label>
@@ -3590,7 +3591,16 @@ async function renderCelular(){
       <div class="cel-row" style="display:block"><span>Bans, em ordem de prioridade</span><div class="cel-chips">${(a.banList||[]).map((k,i)=>celChip(k,i,"banList")).join("")||'<span class="note">vazio</span>'}</div><button class="btn sm" data-celadd="banList">+ adicionar ban</button></div>
       <div class="cel-row" style="display:block"><span>Picks, em ordem de prioridade (se pegarem um, vai pro próximo)</span><div class="cel-chips">${(a.pickList||[]).map((k,i)=>celChip(k,i,"pickList")).join("")||'<span class="note">vazio</span>'}</div><button class="btn sm" data-celadd="pickList">+ adicionar pick</button></div>
     </div>
+    <div class="card cel-card" style="margin-top:16px"><h3>🎮 Overlay no jogo</h3>
+      <p class="note" style="margin:0 0 8px">Aparece por cima da partida com o LoL no modo Sem bordas.</p>
+      <label class="opt"><input type="checkbox" data-ovk="on" ${ov.on?"checked":""}><span class="sw"></span><span>${ov.on?"Ligado":"Desligado"}<small>Liga e desliga tudo de uma vez</small></span></label>
+      <label class="opt"><input type="checkbox" data-ovk="loading" ${ov.loading?"checked":""}><span class="sw"></span><span>Tela de carregamento<small>Elo, vitórias e um selo de cada jogador</small></span></label>
+      <label class="opt"><input type="checkbox" data-ovk="metrics" ${ov.metrics?"checked":""}><span class="sw"></span><span>Desempenho<small>Farm, ouro, visão e participação, com a sua média</small></span></label>
+      <label class="opt"><input type="checkbox" data-ovk="items" ${ov.items?"checked":""}><span class="sw"></span><span>Valor em itens<small>Diferença por rota e do time</small></span></label>
+      <label class="opt"><input type="checkbox" data-ovk="skills" ${ov.skills?"checked":""}><span class="sw"></span><span>Ordem de habilidades<small>Qual evoluir quando sobra ponto</small></span></label>
+    </div></div>
   </div>`;
+  document.querySelectorAll("[data-ovk]").forEach(el=>el.onchange=async()=>{ const c={...ov,[el.dataset.ovk]:el.checked}; try{ await window.overlaySet(JSON.stringify(c)); }catch(err){ toast("Não deu: "+(err.message||err), 6000); } renderCelular(); });
   $("#celOn").onchange=async e=>{ e.target.disabled=true; try{ await window.remoteEnable(e.target.checked?"1":"0"); }catch(err){ toast("Não deu pra ligar: "+(err.message||err), 6000); } renderCelular(); };
   $("#ntOn").onchange=async e=>{ e.target.disabled=true; try{ await window.remoteNtfy(JSON.stringify({on:e.target.checked})); }catch(err){ toast("Não deu: "+(err.message||err), 6000); } renderCelular(); };
   if($("#ntTest")) $("#ntTest").onclick=async e=>{ e.target.disabled=true; try{ await window.remoteNtfyTest(); toast("📨 Aviso enviado: confira o celular"); }catch(err){ toast("Não deu: "+(err.message||err), 7000); } e.target.disabled=false; };
@@ -3827,6 +3837,13 @@ $("#admSave").onclick=async()=>{
 /* ============ NOVIDADES ============ */
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
+  { id:"2026-12-16", date:"16 de dezembro", items:[
+    ["🎮","<b>Overlay no jogo</b>: o Ciência LOL agora aparece por cima da partida, com o LoL no modo Sem bordas. Cada parte liga e desliga na aba Celular."],
+    ["⏳","<b>Tela de carregamento</b>: elo, taxa de vitória e um selo de cada um dos 10 jogadores (Main, Testando, vitórias ou derrotas seguidas)."],
+    ["📊","<b>Desempenho</b>: farm, ouro e visão por minuto e participação em abates, comparados com a sua média."],
+    ["💰","<b>Valor em itens</b>: quanto cada rota está na frente ou atrás em itens, e o total do time."],
+    ["⬆️","<b>Ordem de habilidades</b>: quando sobra ponto, mostra qual habilidade evoluir, pela ordem do op.gg."],
+  ]},
   { id:"2026-11-27", date:"27 de novembro", items:[
     ["🎄","<b>Edição de Natal</b>: o app inteiro entrou no clima, com neve caindo, pisca-pisca, árvore iluminada, trenó do Papai Noel, vila nevada e neve em cima dos cards. Liga e desliga no botão <b>🎄 Natal</b> do menu."],
     ["❄️","<b>Dois estilos</b>: <b>Branco</b> (tudo nevado e claro) ou <b>Noite</b> (céu escuro com aurora e lua). A escolha fica na tela inicial, embaixo dos créditos."],

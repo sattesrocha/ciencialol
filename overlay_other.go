@@ -1,0 +1,14 @@
+//go:build !windows
+
+package main
+
+import "image"
+
+type ovGameWin struct {
+	X, Y, W, H int
+	Front      bool
+}
+
+func ovGameWindow() (ovGameWin, bool)      { return ovGameWin{}, false }
+func ovShow(gw ovGameWin, img *image.RGBA) {}
+func ovHide()                              {}

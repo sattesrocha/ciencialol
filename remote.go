@@ -730,6 +730,12 @@ func (r *remoteApp) champByID(id int) *rmChamp {
 	return nil
 }
 
+func (r *remoteApp) champList() []rmChamp {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return append(append([]rmChamp(nil), r.champs...), r.ddChamps...)
+}
+
 func (r *remoteApp) allChampIDs() []int {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
