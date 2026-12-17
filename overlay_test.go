@@ -359,3 +359,34 @@ func TestOverlayPieces(t *testing.T) {
 		t.Fatalf("sem um painel: %v", rest)
 	}
 }
+
+func TestOverlayDragFullPath(t *testing.T) {
+	d := sampleLD(t)
+	m, _ := calcMetrics(d, testPrices, ovAvg{})
+	f := ovFrame{W: 1920, H: 1080, Metrics: &m, Skill: "Q", Level: 7}
+	_, hits, panels := renderOverlayHits(f)
+	o := &overlayApp{path: filepath.Join(t.TempDir(), "overlay.json"), wake: make(chan struct{}, 1), cfg: ovConfig{On: true},
+		hits: hits, panels: panels, lastFrame: f, lastGW: ovGameWin{W: 1920, H: 1080}, shown: true}
+	for _, name := range []string{"skill", "metrics"} {
+		start := o.panels[name].Min.Add(image.Pt(8, 8))
+		o.press(start.X, start.Y)
+		if o.drag == nil {
+			t.Fatalf("%s: não começou", name)
+		}
+		o.dragMove(start.X+40, start.Y+40) // 1º movimento: janelinha do arraste
+		o.dragMove(start.X-300, start.Y-100)
+		if o.drag.size.X == 0 {
+			t.Fatalf("%s: não mediu o painel", name)
+		}
+		o.release()
+		if o.drag != nil {
+			t.Fatalf("%s: arraste ficou preso", name)
+		}
+		if _, ok := o.cfg.Pos[name]; !ok {
+			t.Fatalf("%s: posição não gravada", name)
+		}
+		if len(o.hits) == 0 {
+			t.Fatalf("%s: perdeu as áreas clicáveis", name)
+		}
+	}
+}

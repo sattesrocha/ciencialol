@@ -370,6 +370,7 @@ type ovDrag struct {
 	start, origin image.Point
 	moved         bool
 	size          image.Point // tamanho do painel (pra não sair da tela)
+	at            time.Time
 }
 
 // posições dos painéis em pixels: as gravadas (frações da tela) e a do arraste em andamento
@@ -399,7 +400,7 @@ func (o *overlayApp) press(x, y int) {
 	c := o.cfg
 	kind, name, _ := strings.Cut(act, ":")
 	if kind == "drag" || kind == "tab" {
-		o.drag = &ovDrag{name: name, tab: kind == "tab", start: image.Pt(x, y), origin: o.panels[name].Min}
+		o.drag = &ovDrag{name: name, tab: kind == "tab", start: image.Pt(x, y), origin: o.panels[name].Min, at: time.Now()}
 		o.mu.Unlock()
 		return
 	}
@@ -479,7 +480,10 @@ func (o *overlayApp) dragMove(x, y int) {
 		o.mu.Unlock()
 		ovDragShow(gw.X+np.X, gw.Y+np.Y, small)
 		if rimg != nil {
-			ovShow(gw, rimg, nil)
+			o.mu.Lock()
+			hits := o.hits
+			o.mu.Unlock()
+			ovShow(gw, rimg, hits)
 		}
 		o.paintMu.Unlock()
 		return
@@ -736,7 +740,12 @@ func (o *overlayApp) step() time.Duration {
 	due := loading || fast != o.lastFast || time.Since(o.lastAt) >= 4*time.Second
 	o.mu.Lock()
 	dragging := o.drag != nil && o.drag.moved
+	stale := o.drag != nil && time.Since(o.drag.at) > 20*time.Second
 	o.mu.Unlock()
+	if stale { // não deveria acontecer; garante que nada fica travado
+		o.release()
+		dragging = false
+	}
 	if !dragging && (!o.shown || (sig != o.lastSig && due)) {
 		o.paintMu.Lock()
 		img, hits, panels := renderOverlayHits(f)

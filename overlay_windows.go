@@ -205,7 +205,7 @@ func ovShow(gw ovGameWin, img *image.RGBA, hits []ovHit) {
 		return
 	}
 	ovMouseMu.Lock()
-	ovMouseGW, ovMouseOn = gw, len(hits) > 0
+	ovMouseGW, ovMouseOn = gw, true // o mouse continua sendo lido (botões e arraste)
 	ovMouseMu.Unlock()
 	ovRun(func() { ovPaint(ovHwnd, gw, img) })
 }
@@ -273,6 +273,9 @@ func ovMouseWatch() {
 		on, gw := ovMouseOn, ovMouseGW
 		ovMouseMu.Unlock()
 		if !on {
+			if down {
+				overlay.release() // nunca deixa um arraste preso
+			}
 			down = false
 			continue
 		}
