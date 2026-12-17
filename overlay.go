@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
 	"math"
 	"net/http"
 	"os"
@@ -29,6 +30,9 @@ type ovConfig struct {
 	Metrics bool `json:"metrics"`
 	Items   bool `json:"items"`
 	Skills  bool `json:"skills"`
+	// painéis minimizados (clicando no "–" do próprio painel)
+	MinMetrics bool `json:"minMetrics"`
+	MinItems   bool `json:"minItems"`
 }
 
 // ---- dados ao vivo do jogo ----
@@ -139,13 +143,13 @@ func itemValue(p *ldPlayer, prices map[int]int) int {
 // ---- desempenho ----
 
 type ovMetrics struct {
-	Min             float64
-	CSMin, GoldMin  float64
-	KP              float64 // %; -1 sem abates no time
-	VisMin          float64
-	AvgCS, AvgGold  float64 // médias das suas últimas partidas (0 = sem dados)
-	AvgVis          float64
-	AvgFrom         string // "com o campeão" ou "geral"
+	Min            float64
+	CSMin, GoldMin float64
+	KP             float64 // %; -1 sem abates no time
+	VisMin         float64
+	AvgCS, AvgGold float64 // médias das suas últimas partidas (0 = sem dados)
+	AvgVis         float64
+	AvgFrom        string // "com o campeão" ou "geral"
 }
 
 func calcMetrics(d *ldAll, prices map[int]int, avg ovAvg) (ovMetrics, bool) {
@@ -480,9 +484,48 @@ type overlayApp struct {
 	lastFast string
 	lastAt   time.Time
 	shown    bool
+	lastNote string
+	hits     []ovHit
+	wake     chan struct{}
 }
 
-var overlay = &overlayApp{}
+// clique num painel (coordenadas da janela do overlay)
+func (o *overlayApp) click(x, y int) {
+	o.mu.Lock()
+	act := ""
+	for _, h := range o.hits {
+		if image.Pt(x, y).In(h.R) {
+			act = h.Action
+			break
+		}
+	}
+	c := o.cfg
+	o.mu.Unlock()
+	switch act {
+	case "min:metrics", "max:metrics":
+		c.MinMetrics = act == "min:metrics"
+	case "min:items", "max:items":
+		c.MinItems = act == "min:items"
+	default:
+		return
+	}
+	o.setConfig(c)
+	select {
+	case o.wake <- struct{}{}:
+	default:
+	}
+}
+
+// anota no registro só quando o estado muda (pra não encher o arquivo)
+func (o *overlayApp) note(format string, a ...any) {
+	m := fmt.Sprintf(format, a...)
+	if m != o.lastNote {
+		o.lastNote = m
+		diag("overlay: %s", m)
+	}
+}
+
+var overlay = &overlayApp{wake: make(chan struct{}, 1)}
 
 func overlayInit(dir string) {
 	o := overlay
@@ -532,7 +575,10 @@ func (o *overlayApp) loop() {
 	}()
 	for {
 		wait := o.step()
-		time.Sleep(wait)
+		select {
+		case <-time.After(wait):
+		case <-o.wake:
+		}
 	}
 }
 
@@ -544,6 +590,9 @@ func (o *overlayApp) step() time.Duration {
 	}
 	ph, err := lcuPhase()
 	if err != nil || (ph != "InProgress" && ph != "GameStart") {
+		if o.lastNote != "" {
+			o.note("fora de partida")
+		}
 		o.hide()
 		if o.gameKey != "" {
 			o.reset()
@@ -552,6 +601,7 @@ func (o *overlayApp) step() time.Duration {
 	}
 	gw, ok := ovGameWindow()
 	if !ok {
+		o.note("fase %s, janela do jogo não encontrada", ph)
 		o.hide()
 		return time.Second
 	}
@@ -564,6 +614,7 @@ func (o *overlayApp) step() time.Duration {
 	loading := err != nil || d.GameData.GameTime < 1
 	var f ovFrame
 	f.W, f.H = gw.W, gw.H
+	f.MinMetrics, f.MinItems = cfg.MinMetrics, cfg.MinItems
 	if loading {
 		if !cfg.Loading {
 			o.hide()
@@ -573,7 +624,8 @@ func (o *overlayApp) step() time.Duration {
 		o.mu.Lock()
 		f.Slots = append([]ovSlot(nil), o.slots...)
 		o.mu.Unlock()
-		if len(f.Slots) != 10 {
+		if len(f.Slots) == 0 {
+			o.note("carregamento: sem jogadores ainda")
 			o.hide()
 			return time.Second
 		}
@@ -596,18 +648,27 @@ func (o *overlayApp) step() time.Duration {
 			f.Skill, f.Level = nextSkill(d, skills)
 		}
 	}
+	mode := "partida"
+	if loading {
+		mode = fmt.Sprintf("carregamento (%d jogadores)", len(f.Slots))
+	}
 	if !gw.Front {
+		o.note("%s, jogo %dx%d fora de foco", mode, gw.W, gw.H)
 		o.hide()
 		return 700 * time.Millisecond
 	}
+	o.note("%s, jogo %dx%d em %d,%d, desenhando", mode, gw.W, gw.H, gw.X, gw.Y)
 	pos := fmt.Sprintf("@%d,%d", gw.X, gw.Y)
-	sig, fast := f.sig()+pos, fmt.Sprintf("%dx%d%s|%s%d|%v", f.W, f.H, pos, f.Skill, f.Level, len(f.Slots))
+	sig, fast := f.sig()+pos, fmt.Sprintf("%dx%d%s|%s%d|%v|%v%v", f.W, f.H, pos, f.Skill, f.Level, len(f.Slots), f.MinMetrics, f.MinItems)
 	// métricas mudam todo segundo: redesenha no máximo a cada 4 s, a não ser que a habilidade mude
 	due := loading || fast != o.lastFast || time.Since(o.lastAt) >= 4*time.Second
 	if !o.shown || (sig != o.lastSig && due) {
-		img := renderOverlay(f)
+		img, hits := renderOverlayHits(f)
 		if img != nil {
-			ovShow(gw, img)
+			o.mu.Lock()
+			o.hits = hits
+			o.mu.Unlock()
+			ovShow(gw, img, hits)
 			o.shown, o.lastSig, o.lastFast, o.lastAt = true, sig, fast, time.Now()
 		}
 	}
@@ -661,6 +722,13 @@ func (o *overlayApp) ensureSlots() {
 			}
 			o.mu.Unlock()
 		}
+		n100 := 0
+		for _, x := range slots {
+			if x.Team == 100 {
+				n100++
+			}
+		}
+		diag("overlay: jogadores da partida: %d no azul, %d no vermelho", n100, len(slots)-n100)
 		publish()
 		var wg sync.WaitGroup
 		var smu sync.Mutex
@@ -691,6 +759,13 @@ func (o *overlayApp) ensureSlots() {
 		}
 		wg.Wait()
 		publish()
+		ok := 0
+		for _, x := range slots {
+			if x.Rank != "" {
+				ok++
+			}
+		}
+		diag("overlay: elo e histórico prontos (%d de %d com elo)", ok, len(slots))
 	}()
 }
 
@@ -775,14 +850,15 @@ func (o *overlayApp) ensureGameData(d *ldAll) {
 // ---- quadro a desenhar ----
 
 type ovFrame struct {
-	W, H     int
-	Slots    []ovSlot
-	Metrics  *ovMetrics
-	Lanes    []ovLane
-	TeamDiff int
-	HasItems bool
-	Skill    string
-	Level    int
+	W, H                 int
+	Slots                []ovSlot
+	Metrics              *ovMetrics
+	Lanes                []ovLane
+	TeamDiff             int
+	HasItems             bool
+	Skill                string
+	Level                int
+	MinMetrics, MinItems bool
 }
 
 // assinatura do que aparece na tela (só redesenha quando muda)
@@ -799,6 +875,6 @@ func (f ovFrame) sig() string {
 	for _, l := range f.Lanes {
 		fmt.Fprintf(&b, "%s%d;", l.Lane, l.Diff/50)
 	}
-	fmt.Fprintf(&b, "t%d|s%s%d", f.TeamDiff/50, f.Skill, f.Level)
+	fmt.Fprintf(&b, "t%d|s%s%d|%v%v", f.TeamDiff/50, f.Skill, f.Level, f.MinMetrics, f.MinItems)
 	return b.String()
 }

@@ -64,8 +64,39 @@ func ovFace(px float64, bold bool) font.Face {
 }
 
 type ovCanvas struct {
-	img *image.RGBA
-	s   float64 // escala (altura/1080)
+	img  *image.RGBA
+	s    float64 // escala (altura/1080)
+	hits []ovHit
+}
+
+// área clicável do overlay e o que ela faz
+type ovHit struct {
+	R      image.Rectangle
+	Action string // "min:metrics", "max:items", ...
+}
+
+// botão quadrado com "–" (minimizar) ou "+" (abrir)
+func (c *ovCanvas) button(x, y, size int, sym, action string) {
+	c.box(x, y, size, size, 3*c.s, math.Max(1, c.s), color.NRGBA{30, 35, 40, 240}, ovEdge)
+	w := c.textW(sym, 15, true)
+	c.text(x+(size-w)/2, y+size/2+c.px(5.5), sym, 15, ovTitle, true)
+	c.hits = append(c.hits, ovHit{image.Rect(x, y, x+size, y+size), action})
+}
+
+// painel minimizado: aba pequena com o nome e "+"; clicar em qualquer parte abre
+func (c *ovCanvas) tab(xLeft, xRight, y int, title, action string) {
+	b := c.px(22)
+	pad := c.px(8)
+	w := pad + c.textW(title, 13.5, true) + pad + b + c.px(6)
+	h := b + 2*c.px(6)
+	x := xLeft
+	if xLeft < 0 {
+		x = xRight - w
+	}
+	c.box(x, y, w, h, 5*c.s, math.Max(1, c.s), ovBg, ovEdge)
+	c.text(x+pad, y+h/2+c.px(5), title, 13.5, ovTitle, true)
+	c.button(x+w-b-c.px(6), y+c.px(6), b, "+", action)
+	c.hits = append(c.hits, ovHit{image.Rect(x, y, x+w, y+h), action})
 }
 
 func (c *ovCanvas) px(v float64) int { return int(math.Round(v * c.s)) }
@@ -182,24 +213,38 @@ func diffCol(n int) color.NRGBA {
 // ---- quadro completo ----
 
 func renderOverlay(f ovFrame) *image.RGBA {
+	img, _ := renderOverlayHits(f)
+	return img
+}
+
+func renderOverlayHits(f ovFrame) (*image.RGBA, []ovHit) {
 	if f.W < 320 || f.H < 240 || f.W > 8192 || f.H > 8192 {
-		return nil
+		return nil, nil
 	}
 	c := &ovCanvas{img: image.NewRGBA(image.Rect(0, 0, f.W, f.H)), s: float64(f.H) / 1080}
 	if len(f.Slots) > 0 {
 		c.drawLoading(f)
-		return c.img
+		return c.img, c.hits
 	}
+	top := int(0.065 * float64(f.H))
 	if f.Metrics != nil {
-		c.drawMetrics(f)
+		if f.MinMetrics {
+			c.tab(-1, f.W-c.px(18), top, "Desempenho", "max:metrics")
+		} else {
+			c.drawMetrics(f)
+		}
 	}
 	if f.HasItems && len(f.Lanes) > 0 {
-		c.drawItems(f)
+		if f.MinItems {
+			c.tab(c.px(18), 0, top, "Valor em itens", "max:items")
+		} else {
+			c.drawItems(f)
+		}
 	}
 	if f.Skill != "" {
 		c.drawSkill(f)
 	}
-	return c.img
+	return c.img, c.hits
 }
 
 // Tela de carregamento: o LoL mostra o time azul (100) em cima e o vermelho (200) embaixo, 5 cards
@@ -315,7 +360,9 @@ func (c *ovCanvas) drawMetrics(f ovFrame) {
 	pad := c.px(12)
 	mm := int(m.Min)
 	c.text(x+pad, y+c.px(25), "Desempenho", 15, ovTitle, true)
-	c.textRight(x+w-pad, y+c.px(25), fmt.Sprintf("%d:%02d", mm, int((m.Min-float64(mm))*60)), 13, ovDim, false)
+	bs := c.px(22)
+	c.button(x+w-pad-bs, y+c.px(9), bs, "–", "min:metrics")
+	c.textRight(x+w-pad-bs-c.px(8), y+c.px(25), fmt.Sprintf("%d:%02d", mm, int((m.Min-float64(mm))*60)), 13, ovDim, false)
 	yy := y + c.px(40) + lh - c.px(6)
 	valX := x + c.px(118)
 	for _, r := range rows {
@@ -347,7 +394,9 @@ func (c *ovCanvas) drawItems(f ovFrame) {
 	c.box(x, y, w, h, 6*c.s, math.Max(1, c.s), ovBg, ovEdge)
 	pad := c.px(12)
 	c.text(x+pad, y+c.px(25), "Valor em itens", 15, ovTitle, true)
-	c.textRight(x+w-pad, y+c.px(25), "você x rival", 12, ovDim, false)
+	bs := c.px(22)
+	c.button(x+w-pad-bs, y+c.px(9), bs, "–", "min:items")
+	c.textRight(x+w-pad-bs-c.px(8), y+c.px(25), "você x rival", 12, ovDim, false)
 	yy := y + c.px(40) + lh - c.px(6)
 	for _, l := range f.Lanes {
 		xx := x + pad

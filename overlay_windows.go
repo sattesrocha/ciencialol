@@ -93,9 +93,10 @@ type ovGameWin struct {
 }
 
 var (
-	ovHwnd uintptr
-	ovOnce sync.Once
-	ovCmds = make(chan func(), 4)
+	ovHwnd      uintptr // desenho (deixa todo clique passar)
+	ovClickHwnd uintptr // só os botões: invisível, recebe clique onde há botão
+	ovOnce      sync.Once
+	ovCmds      = make(chan func(), 4)
 )
 
 func ovUTF16(s string) *uint16 { p, _ := syscall.UTF16PtrFromString(s); return p }
@@ -121,13 +122,20 @@ func ovGameWindow() (ovGameWin, bool) {
 	if w <= 0 || hh <= 0 {
 		return ovGameWin{}, false
 	}
-	return ovGameWin{X: int(pt.X), Y: int(pt.Y), W: w, H: hh, Front: fg == h || (ovHwnd != 0 && fg == ovHwnd)}, true
+	return ovGameWin{X: int(pt.X), Y: int(pt.Y), W: w, H: hh, Front: fg == h || (ovHwnd != 0 && fg == ovHwnd) || (ovClickHwnd != 0 && fg == ovClickHwnd)}, true
 }
 
+// Só os painéis recebem clique: nos pixels transparentes a janela em camadas deixa o clique ir
+// direto pro jogo. A janela nunca pega o foco.
 func ovWndProc(hwnd, msg, wp, lp uintptr) uintptr {
-	const wmNCHitTest = 0x0084
-	if msg == wmNCHitTest {
-		return ^uintptr(0) // HTTRANSPARENT: o clique vai pro jogo
+	const wmMouseActivate, wmLButtonDown, maNoActivate = 0x0021, 0x0201, 3
+	switch msg {
+	case wmMouseActivate:
+		return maNoActivate
+	case wmLButtonDown:
+		x, y := int(int16(lp&0xffff)), int(int16((lp>>16)&0xffff))
+		go overlay.click(x, y)
+		return 0
 	}
 	r, _, _ := pOvDefWindowProcW.Call(hwnd, msg, wp, lp)
 	return r
@@ -158,6 +166,13 @@ func ovStart() bool {
 				diag("overlay: não criou a janela: %v", err)
 			}
 			ovHwnd = h
+			hc, _, err := pOvCreateWindowExW.Call(wsExLayered|wsExTopmost|wsExToolWindow|wsExNoActivate,
+				uintptr(unsafe.Pointer(cls)), uintptr(unsafe.Pointer(ovUTF16("Ciência LOL botões"))), wsPopup,
+				0, 0, 1, 1, 0, 0, inst, 0)
+			if hc == 0 {
+				diag("overlay: não criou a janela dos botões: %v", err)
+			}
+			ovClickHwnd = hc
 			close(ready)
 			var m ovMsg
 			for {
@@ -194,21 +209,46 @@ func ovRun(f func()) {
 	}
 }
 
-func ovShow(gw ovGameWin, img *image.RGBA) {
+func ovShow(gw ovGameWin, img *image.RGBA, hits []ovHit) {
 	if !ovStart() {
 		return
 	}
-	ovRun(func() { ovPaint(gw, img) })
+	ovRun(func() {
+		ovPaint(ovHwnd, gw, img)
+		if ovClickHwnd == 0 {
+			return
+		}
+		if len(hits) == 0 {
+			pOvShowWindow.Call(ovClickHwnd, 0)
+			return
+		}
+		// quase invisível (alfa 1), mas o Windows conta como "tem algo aqui" e entrega o clique
+		mask := image.NewRGBA(img.Bounds())
+		for _, h := range hits {
+			r := h.R.Intersect(mask.Bounds())
+			for y := r.Min.Y; y < r.Max.Y; y++ {
+				for x := r.Min.X; x < r.Max.X; x++ {
+					mask.Pix[mask.PixOffset(x, y)+3] = 1
+				}
+			}
+		}
+		ovPaint(ovClickHwnd, gw, mask)
+	})
 }
 
 func ovHide() {
 	if ovHwnd == 0 {
 		return
 	}
-	ovRun(func() { pOvShowWindow.Call(ovHwnd, 0) }) // SW_HIDE
+	ovRun(func() {
+		pOvShowWindow.Call(ovHwnd, 0) // SW_HIDE
+		if ovClickHwnd != 0 {
+			pOvShowWindow.Call(ovClickHwnd, 0)
+		}
+	})
 }
 
-func ovPaint(gw ovGameWin, img *image.RGBA) {
+func ovPaint(hwnd uintptr, gw ovGameWin, img *image.RGBA) {
 	w, h := img.Bounds().Dx(), img.Bounds().Dy()
 	screen, _, _ := pOvGetDC.Call(0)
 	if screen == 0 {
@@ -243,9 +283,12 @@ func ovPaint(gw ovGameWin, img *image.RGBA) {
 	sz := ovSize{int32(w), int32(h)}
 	var zero ovPoint
 	blend := [4]byte{0, 0, 255, 1} // AC_SRC_OVER, 0, opacidade total, AC_SRC_ALPHA
-	pOvUpdateLayeredWindow.Call(ovHwnd, screen, uintptr(unsafe.Pointer(&pt)), uintptr(unsafe.Pointer(&sz)), mem,
+	r, _, e := pOvUpdateLayeredWindow.Call(hwnd, screen, uintptr(unsafe.Pointer(&pt)), uintptr(unsafe.Pointer(&sz)), mem,
 		uintptr(unsafe.Pointer(&zero)), 0, uintptr(unsafe.Pointer(&blend)), 2) // ULW_ALPHA
+	if r == 0 {
+		diag("overlay: UpdateLayeredWindow falhou: %v", e)
+	}
 	const swpNoMove, swpNoSize, swpNoActivate = 0x2, 0x1, 0x10
 	pOvSetWindowPos.Call(ovHwnd, ^uintptr(0), 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate) // HWND_TOPMOST
-	pOvShowWindow.Call(ovHwnd, 4) // SW_SHOWNOACTIVATE
+	pOvShowWindow.Call(ovHwnd, 4)                                                            // SW_SHOWNOACTIVATE
 }

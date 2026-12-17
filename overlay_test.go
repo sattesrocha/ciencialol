@@ -162,3 +162,48 @@ func TestOverlayRender(t *testing.T) {
 		t.Fatal("assinatura não muda")
 	}
 }
+
+func TestOverlayMinimize(t *testing.T) {
+	d := sampleLD(t)
+	m, _ := calcMetrics(d, testPrices, ovAvg{})
+	lanes, team, _ := calcItemDiff(d, testPrices)
+	f := ovFrame{W: 1920, H: 1080, Metrics: &m, Lanes: lanes, TeamDiff: team, HasItems: true, Skill: "Q", Level: 7}
+	_, hits := renderOverlayHits(f)
+	acts := map[string]bool{}
+	for _, h := range hits {
+		acts[h.Action] = true
+		if h.R.Dx() > 60 { // botões são pequenos: o resto do painel deixa o clique passar
+			t.Fatalf("área clicável grande demais: %v", h)
+		}
+	}
+	if !acts["min:metrics"] || !acts["min:items"] {
+		t.Fatalf("faltam botões: %v", acts)
+	}
+	f.MinMetrics, f.MinItems = true, true
+	img, hits := renderOverlayHits(f)
+	acts = map[string]bool{}
+	for _, h := range hits {
+		acts[h.Action] = true
+	}
+	if !acts["max:metrics"] || !acts["max:items"] {
+		t.Fatalf("faltam abas: %v", acts)
+	}
+	if dir := os.Getenv("OVPNG"); dir != "" {
+		fh, _ := os.Create(filepath.Join(dir, "minimizado.png"))
+		_ = png.Encode(fh, img)
+		fh.Close()
+	}
+	// clique na aba abre de novo e grava
+	o := &overlayApp{path: filepath.Join(t.TempDir(), "overlay.json"), wake: make(chan struct{}, 1), cfg: ovConfig{On: true, MinMetrics: true}, hits: hits}
+	for _, h := range hits {
+		if h.Action == "max:metrics" {
+			o.click(h.R.Min.X+2, h.R.Min.Y+2)
+		}
+	}
+	if o.cfg.MinMetrics {
+		t.Fatal("clique não abriu o painel")
+	}
+	if b, _ := os.ReadFile(o.path); len(b) == 0 {
+		t.Fatal("não gravou")
+	}
+}

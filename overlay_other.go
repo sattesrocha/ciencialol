@@ -9,6 +9,6 @@ type ovGameWin struct {
 	Front      bool
 }
 
-func ovGameWindow() (ovGameWin, bool)      { return ovGameWin{}, false }
-func ovShow(gw ovGameWin, img *image.RGBA) {}
-func ovHide()                              {}
+func ovGameWindow() (ovGameWin, bool)                    { return ovGameWin{}, false }
+func ovShow(gw ovGameWin, img *image.RGBA, hits []ovHit) {}
+func ovHide()                                            {}
