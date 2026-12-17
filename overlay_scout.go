@@ -23,7 +23,7 @@ import (
 	"time"
 )
 
-const scoutGames = 15 // partidas do histórico consultadas por jogador
+const scoutGames = 10 // partidas do histórico consultadas por jogador
 
 type ovPlayer struct {
 	Puuid   string `json:"-"`
@@ -52,6 +52,7 @@ type ovPlayer struct {
 	Group     int       `json:"group"`  // 0 sozinho; 1, 2... grupos de quem joga junto
 	GroupSize int       `json:"groupSize"`
 	Ready     bool      `json:"ready"`
+	RankReady bool      `json:"rankReady"`
 	Badges    []ovBadge `json:"badges"`
 
 	hist    []lcuGameStats
@@ -151,7 +152,7 @@ func lcuRankFull(c *lcuConn, puuid string) (rank string, lp int, flex bool, wr, 
 func (p *ovPlayer) derive() {
 	var games []lcuGameStats
 	for _, g := range p.hist {
-		if g.Duration >= 300 { // sem partidas refeitas
+		if g.Duration >= 300 && len(games) < scoutGames { // sem partidas refeitas
 			games = append(games, g)
 		}
 	}
@@ -469,7 +470,7 @@ func (s *ovScout) step(phase string) {
 	for _, st := range seats {
 		p := &ovPlayer{SeasonWR: -1}
 		if st.Puuid != "" {
-			if cp, ok := s.cache[st.Puuid]; ok && time.Since(cp.fetched) < 30*time.Minute {
+			if cp, ok := s.cache[st.Puuid]; ok && (s.fetching[st.Puuid] || (cp.Ready && time.Since(cp.fetched) < 30*time.Minute)) {
 				cc := *cp
 				p = &cc
 			} else if !s.fetching[st.Puuid] {
@@ -604,13 +605,19 @@ func gameSeats(c *lcuConn, mePuuid string) ([]ovSeat, error) {
 func (s *ovScout) fetchAll(c *lcuConn, puuids []string) {
 	t0 := time.Now()
 	var wg sync.WaitGroup
-	sem := make(chan struct{}, 5)
+	sem := make(chan struct{}, 10)
 	for _, id := range puuids {
 		wg.Add(1)
 		go func(id string) {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
+			// histórico (o mais lento) corre junto com nome e elo; o elo aparece assim que chega
+			histC := make(chan []lcuGameStats, 1)
+			go func() {
+				h, _ := lcuHistoryOf(c, id, scoutGames)
+				histC <- h
+			}()
 			p := &ovPlayer{Puuid: id, SeasonWR: -1}
 			var sm struct {
 				GameName string `json:"gameName"`
@@ -620,29 +627,39 @@ func (s *ovScout) fetchAll(c *lcuConn, puuids []string) {
 				p.Name, p.Level = sm.GameName, sm.Level
 			}
 			p.Rank, p.LP, p.Flex, p.SeasonWR, p.SeasonN = lcuRankFull(c, id)
-			p.hist, _ = lcuHistoryOf(c, id, scoutGames)
-			p.Ready, p.fetched = true, time.Now()
-			s.mu.Lock()
-			s.cache[id] = p
-			delete(s.fetching, id)
-			for _, l := range s.list { // atualiza a partida atual na hora
-				if l.Puuid == id {
-					champ, team, ally, me, pos, name := l.ChampID, l.Team, l.Ally, l.Me, l.Pos, l.Name
-					*l = *p
-					l.ChampID, l.Team, l.Ally, l.Me = champ, team, ally, me
-					if l.Pos == "" {
-						l.Pos = pos
-					}
-					if l.Name == "" {
-						l.Name = name
-					}
-				}
-			}
-			s.mu.Unlock()
+			p.RankReady = true
+			s.store(id, p)
+			p2 := *p
+			p2.hist = <-histC
+			p2.Ready, p2.fetched = true, time.Now()
+			s.store(id, &p2)
 		}(id)
 	}
 	wg.Wait()
 	diag("overlay: estatísticas de %d jogadores em %.1f s", len(puuids), time.Since(t0).Seconds())
+}
+
+// guarda o que já chegou de um jogador e atualiza a partida atual na hora
+func (s *ovScout) store(id string, p *ovPlayer) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cache[id] = p
+	if p.Ready {
+		delete(s.fetching, id)
+	}
+	for _, l := range s.list {
+		if l.Puuid == id {
+			champ, team, ally, me, pos, name := l.ChampID, l.Team, l.Ally, l.Me, l.Pos, l.Name
+			*l = *p
+			l.ChampID, l.Team, l.Ally, l.Me = champ, team, ally, me
+			if l.Pos == "" {
+				l.Pos = pos
+			}
+			if l.Name == "" {
+				l.Name = name
+			}
+		}
+	}
 }
 
 // partida atual com tudo calculado (cópia; segura pra desenhar e mandar pro app)

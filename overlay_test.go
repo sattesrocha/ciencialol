@@ -310,3 +310,18 @@ func TestOverlayDrag(t *testing.T) {
 		t.Fatalf("saiu da tela: %v", r)
 	}
 }
+
+func TestOverlayLoadingFit(t *testing.T) {
+	ps := demoPlayers()
+	ps[4].Ready, ps[4].RankReady, ps[4].Rank = false, true, "Ouro I"
+	f := ovFrame{W: 1920, H: 1080, Players: ps, Loading: true, ScoutOpen: true}
+	img, _, _ := renderOverlayHits(f)
+	if img == nil {
+		t.Fatal("sem imagem")
+	}
+	if dir := os.Getenv("OVPNG"); dir != "" {
+		fh, _ := os.Create(filepath.Join(dir, "encaixe.png"))
+		_ = png.Encode(fh, img)
+		fh.Close()
+	}
+}

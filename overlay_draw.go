@@ -8,6 +8,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"sort"
 	"strings"
 	"sync"
 
@@ -240,6 +241,9 @@ func renderOverlayHits(f ovFrame) (*image.RGBA, []ovHit, map[string]image.Rectan
 	}
 	c := &ovCanvas{img: image.NewRGBA(image.Rect(0, 0, f.W, f.H)), s: float64(f.H) / 1080, panels: map[string]image.Rectangle{}}
 	if f.Loading {
+		if c.drawLoadingCards(f) {
+			return c.img, c.hits, c.panels
+		}
 		if len(f.Players) > 0 {
 			if f.ScoutOpen {
 				c.drawScout(f)
@@ -414,6 +418,69 @@ func (c *ovCanvas) fit(str string, size float64, bold bool, w int) string {
 	return string(r) + "…"
 }
 
+// Tela de carregamento do LoL (medida num print 1920×1080; a tela escala pela altura e fica
+// centralizada): seu time na fileira de cima, inimigos embaixo, 5 cards em cada uma, na ordem das
+// rotas. As informações ficam numa caixa por cima da parte de baixo da arte de cada card,
+// acima do nome da skin.
+const (
+	lsPitch = 296.0 / 1080 // distância entre os centros dos cards
+	lsOffX  = -5.0 / 1080  // o card do meio fica 5 px à esquerda do centro
+	lsBoxW  = 232.0 / 1080
+	lsTop1  = 208.0 / 1080 // caixa da fileira de cima: de 208 a 388
+	lsTop2  = 731.0 / 1080 // fileira de baixo: de 731 a 911
+	lsBoxH  = 180.0 / 1080
+)
+
+var posOrder = map[string]int{"Topo": 0, "Selva": 1, "Meio": 2, "Atirador": 3, "Suporte": 4}
+
+func sortByPos(l []ovPlayer) {
+	for _, p := range l {
+		if _, ok := posOrder[p.Pos]; !ok {
+			return // sem rota (ARAM etc.): fica na ordem do LoL
+		}
+	}
+	sort.SliceStable(l, func(i, j int) bool { return posOrder[l[i].Pos] < posOrder[l[j].Pos] })
+}
+
+func (c *ovCanvas) drawLoadingCards(f ovFrame) bool {
+	var mine, them []ovPlayer
+	for _, p := range f.Players {
+		if p.Ally {
+			mine = append(mine, p)
+		} else {
+			them = append(them, p)
+		}
+	}
+	if len(mine) != 5 || len(them) != 5 {
+		return false
+	}
+	sortByPos(mine)
+	sortByPos(them)
+	H := float64(f.H)
+	w, h := int(lsBoxW*H), int(lsBoxH*H)
+	for row, list := range [][]ovPlayer{mine, them} {
+		top := int(lsTop1 * H)
+		if row == 1 {
+			top = int(lsTop2 * H)
+		}
+		for i, p := range list {
+			cx := float64(f.W)/2 + lsOffX*H + float64(i-2)*lsPitch*H
+			x := int(cx) - w/2
+			edge := color.NRGBA{90, 80, 55, 255}
+			bw := math.Max(1, 1.5*c.s)
+			if p.Group > 0 {
+				edge, bw = ovGroupCol[(p.Group-1)%len(ovGroupCol)], math.Max(2, 2*c.s)
+			}
+			if p.Me {
+				edge, bw = ovGold, math.Max(2, 2*c.s)
+			}
+			c.box(x, top, w, h, 6*c.s, bw, color.NRGBA{1, 10, 19, 228}, edge)
+			c.drawStats(x, top+c.px(24), w, top+h, p)
+		}
+	}
+	return true
+}
+
 func (c *ovCanvas) pillW(str string, size float64) int { return c.textW(str, size, true) + 2*c.px(7) }
 
 func (c *ovCanvas) textCenter(cx, y int, str string, size float64, col color.NRGBA, bold bool) {
@@ -515,11 +582,17 @@ func (c *ovCanvas) drawScoutCard(x, y, w, h int, p ovPlayer) {
 		sub = "Escolhendo…"
 	}
 	c.textCenter(cx, y+imgH+c.px(13), c.fit(sub, 12, false, w-c.px(16)), 12, ovDim, false)
-	// elo
-	yy := y + imgH + c.px(38)
+	c.drawStats(x, y+imgH+c.px(38), w, y+h, p)
+}
+
+// elo, temporada, etiquetas e rodapé (com o campeão, KDA, últimas partidas) de um jogador;
+// top = linha de base do elo, bottom = fim da área
+func (c *ovCanvas) drawStats(x, top, w, bottom int, p ovPlayer) {
+	cx := x + w/2
+	yy := top
 	rank := p.Rank
 	switch {
-	case !p.Ready:
+	case !p.Ready && !p.RankReady:
 		rank = "…"
 	case rank == "":
 		rank = "Sem elo"
@@ -527,7 +600,7 @@ func (c *ovCanvas) drawScoutCard(x, y, w, h int, p ovPlayer) {
 		rank += fmt.Sprintf(" · %d PDL", p.LP)
 	}
 	c.textCenter(cx, yy, c.fit(rank, 14, true, w-c.px(12)), 14, ovTitle, true)
-	if !p.Ready {
+	if !p.Ready && !p.RankReady {
 		c.textCenter(cx, yy+c.px(22), "buscando estatísticas…", 12, ovDim, false)
 		return
 	}
@@ -574,9 +647,13 @@ func (c *ovCanvas) drawScoutCard(x, y, w, h int, p ovPlayer) {
 		lineW += bwid
 	}
 	flush()
+	if !p.Ready {
+		c.textCenter(cx, yy+c.px(14), "buscando histórico…", 12, ovDim, false)
+		return
+	}
 	// rodapé: com o campeão e KDA; últimas partidas com barra de vitórias
 	pad := c.px(10)
-	by := y + h - c.px(54)
+	by := bottom - c.px(54)
 	if p.ChampN > 0 {
 		cwr := p.ChampW * 100 / p.ChampN
 		xx := x + pad
