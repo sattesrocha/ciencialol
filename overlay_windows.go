@@ -93,9 +93,10 @@ type ovGameWin struct {
 }
 
 var (
-	ovHwnd uintptr // desenho (deixa todo clique passar)
-	ovOnce sync.Once
-	ovCmds = make(chan func(), 4)
+	ovHwnd     uintptr // desenho (deixa todo clique passar)
+	ovDragHwnd uintptr // painel sendo arrastado
+	ovOnce     sync.Once
+	ovCmds     = make(chan func(), 4)
 )
 
 func ovUTF16(s string) *uint16 { p, _ := syscall.UTF16PtrFromString(s); return p }
@@ -158,6 +159,10 @@ func ovStart() bool {
 				diag("overlay: não criou a janela: %v", err)
 			}
 			ovHwnd = h
+			hd, _, _ := pOvCreateWindowExW.Call(wsExLayered|wsExTransparent|wsExTopmost|wsExToolWindow|wsExNoActivate,
+				uintptr(unsafe.Pointer(cls)), uintptr(unsafe.Pointer(ovUTF16("Ciência LOL arraste"))), wsPopup,
+				0, 0, 1, 1, 0, 0, inst, 0)
+			ovDragHwnd = hd
 			go ovMouseWatch()
 			close(ready)
 			var m ovMsg
@@ -205,6 +210,30 @@ func ovShow(gw ovGameWin, img *image.RGBA, hits []ovHit) {
 	ovRun(func() { ovPaint(ovHwnd, gw, img) })
 }
 
+func ovDragShow(x, y int, img *image.RGBA) {
+	if !ovStart() || ovDragHwnd == 0 {
+		return
+	}
+	ovRun(func() { ovPaint(ovDragHwnd, ovGameWin{X: x, Y: y}, img) })
+}
+
+func ovDragMove(x, y int) {
+	if ovDragHwnd == 0 {
+		return
+	}
+	ovRun(func() {
+		const swpNoSize, swpNoActivate, swpNoZOrder = 0x1, 0x10, 0x4
+		pOvSetWindowPos.Call(ovDragHwnd, 0, uintptr(x), uintptr(y), 0, 0, swpNoSize|swpNoActivate|swpNoZOrder)
+	})
+}
+
+func ovDragHide() {
+	if ovDragHwnd == 0 {
+		return
+	}
+	ovRun(func() { pOvShowWindow.Call(ovDragHwnd, 0) })
+}
+
 func ovHide() {
 	ovMouseMu.Lock()
 	ovMouseOn = false
@@ -212,7 +241,12 @@ func ovHide() {
 	if ovHwnd == 0 {
 		return
 	}
-	ovRun(func() { pOvShowWindow.Call(ovHwnd, 0) }) // SW_HIDE
+	ovRun(func() {
+		pOvShowWindow.Call(ovHwnd, 0) // SW_HIDE
+		if ovDragHwnd != 0 {
+			pOvShowWindow.Call(ovDragHwnd, 0)
+		}
+	})
 }
 
 // O jogo segura o mouse enquanto está em foco, então a janela do overlay não recebe clique.
@@ -230,7 +264,11 @@ var (
 func ovMouseWatch() {
 	down := false
 	for {
-		time.Sleep(25 * time.Millisecond)
+		if down {
+			time.Sleep(8 * time.Millisecond) // arrastando: acompanha o mouse de perto
+		} else {
+			time.Sleep(25 * time.Millisecond)
+		}
 		ovMouseMu.Lock()
 		on, gw := ovMouseOn, ovMouseGW
 		ovMouseMu.Unlock()
@@ -257,6 +295,44 @@ func ovMouseWatch() {
 	}
 }
 
+// memória de desenho de cada janela, reaproveitada enquanto o tamanho não muda
+type ovSurf struct {
+	w, h     int
+	mem, bmp uintptr
+	old      uintptr
+	bits     []byte
+}
+
+var ovSurfs = map[uintptr]*ovSurf{}
+
+func ovSurface(hwnd, screen uintptr, w, h int) *ovSurf {
+	if sf, ok := ovSurfs[hwnd]; ok && sf.w == w && sf.h == h {
+		return sf
+	}
+	if sf, ok := ovSurfs[hwnd]; ok {
+		pOvSelectObject.Call(sf.mem, sf.old)
+		pOvDeleteObject.Call(sf.bmp)
+		pOvDeleteDC.Call(sf.mem)
+		delete(ovSurfs, hwnd)
+	}
+	mem, _, _ := pOvCreateCompatibleDC.Call(screen)
+	if mem == 0 {
+		return nil
+	}
+	bh := ovBmpHeader{Width: int32(w), Height: -int32(h), Planes: 1, BitCount: 32}
+	bh.Size = uint32(unsafe.Sizeof(bh))
+	var bits unsafe.Pointer
+	bmp, _, _ := pOvCreateDIBSection.Call(mem, uintptr(unsafe.Pointer(&bh)), 0, uintptr(unsafe.Pointer(&bits)), 0, 0)
+	if bmp == 0 || bits == nil {
+		pOvDeleteDC.Call(mem)
+		return nil
+	}
+	old, _, _ := pOvSelectObject.Call(mem, bmp)
+	sf := &ovSurf{w: w, h: h, mem: mem, bmp: bmp, old: old, bits: unsafe.Slice((*byte)(bits), w*h*4)}
+	ovSurfs[hwnd] = sf
+	return sf
+}
+
 func ovPaint(hwnd uintptr, gw ovGameWin, img *image.RGBA) {
 	w, h := img.Bounds().Dx(), img.Bounds().Dy()
 	screen, _, _ := pOvGetDC.Call(0)
@@ -264,30 +340,20 @@ func ovPaint(hwnd uintptr, gw ovGameWin, img *image.RGBA) {
 		return
 	}
 	defer pOvReleaseDC.Call(0, screen)
-	mem, _, _ := pOvCreateCompatibleDC.Call(screen)
-	if mem == 0 {
+	sf := ovSurface(hwnd, screen, w, h)
+	if sf == nil {
 		return
 	}
-	defer pOvDeleteDC.Call(mem)
-	bh := ovBmpHeader{Width: int32(w), Height: -int32(h), Planes: 1, BitCount: 32}
-	bh.Size = uint32(unsafe.Sizeof(bh))
-	var bits unsafe.Pointer
-	bmp, _, _ := pOvCreateDIBSection.Call(mem, uintptr(unsafe.Pointer(&bh)), 0, uintptr(unsafe.Pointer(&bits)), 0, 0)
-	if bmp == 0 || bits == nil {
-		return
-	}
-	defer pOvDeleteObject.Call(bmp)
-	dst := unsafe.Slice((*byte)(bits), w*h*4)
-	src := img.Pix
+	dst, src := sf.bits, img.Pix
 	for y := 0; y < h; y++ { // RGBA (já pré-multiplicado) → BGRA
 		so, do := y*img.Stride, y*w*4
-		for x := 0; x < w; x++ {
-			i, j := so+x*4, do+x*4
-			dst[j], dst[j+1], dst[j+2], dst[j+3] = src[i+2], src[i+1], src[i], src[i+3]
+		row := src[so : so+w*4]
+		out := dst[do : do+w*4]
+		for i := 0; i < len(row); i += 4 {
+			out[i], out[i+1], out[i+2], out[i+3] = row[i+2], row[i+1], row[i], row[i+3]
 		}
 	}
-	old, _, _ := pOvSelectObject.Call(mem, bmp)
-	defer pOvSelectObject.Call(mem, old)
+	mem := sf.mem
 	pt := ovPoint{int32(gw.X), int32(gw.Y)}
 	sz := ovSize{int32(w), int32(h)}
 	var zero ovPoint
@@ -298,6 +364,6 @@ func ovPaint(hwnd uintptr, gw ovGameWin, img *image.RGBA) {
 		diag("overlay: UpdateLayeredWindow falhou: %v", e)
 	}
 	const swpNoMove, swpNoSize, swpNoActivate = 0x2, 0x1, 0x10
-	pOvSetWindowPos.Call(ovHwnd, ^uintptr(0), 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate) // HWND_TOPMOST
-	pOvShowWindow.Call(ovHwnd, 4)                                                            // SW_SHOWNOACTIVATE
+	pOvSetWindowPos.Call(hwnd, ^uintptr(0), 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate) // HWND_TOPMOST
+	pOvShowWindow.Call(hwnd, 4)                                                            // SW_SHOWNOACTIVATE
 }

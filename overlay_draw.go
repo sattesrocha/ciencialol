@@ -91,18 +91,29 @@ type ovHit struct {
 
 // botão quadrado com "–" (minimizar) ou "+" (abrir)
 func (c *ovCanvas) button(x, y, size int, sym, action string) {
-	c.box(x, y, size, size, 3*c.s, math.Max(1, c.s), color.NRGBA{30, 35, 40, 240}, ovEdge)
-	w := c.textW(sym, 15, true)
-	c.text(x+(size-w)/2, y+size/2+c.px(5.5), sym, 15, ovTitle, true)
-	c.hits = append(c.hits, ovHit{image.Rect(x, y, x+size, y+size).Inset(-c.px(6)), action}) // margem pra acertar fácil
+	c.box(x, y, size, size, 3*c.s, math.Max(1, c.s), color.NRGBA{28, 32, 38, 235}, color.NRGBA{120, 90, 40, 200})
+	fs := float64(size) / c.s * 0.72
+	w := c.textW(sym, fs, true)
+	c.text(x+(size-w)/2, y+size/2+int(fs*c.s*0.36), sym, fs, ovTitle, true)
+	c.hits = append(c.hits, ovHit{image.Rect(x, y, x+size, y+size).Inset(-c.px(7)), action}) // margem pra acertar fácil
+}
+
+// painel com faixa de título um pouco mais clara
+func (c *ovCanvas) panel(x, y, w, h, head int) {
+	c.box(x, y, w, h, 6*c.s, math.Max(1, c.s), color.NRGBA{4, 12, 22, 214}, color.NRGBA{120, 90, 40, 190})
+	in := int(math.Max(1, c.s))
+	hb := color.NRGBA{30, 28, 22, 150}
+	c.box(x+in, y+in, w-2*in, head-in, 5*c.s, 0, hb, hb)
+	line := color.NRGBA{120, 90, 40, 120}
+	c.box(x+in, y+head, w-2*in, in, 0, 0, line, line)
 }
 
 // painel minimizado: aba pequena com o nome e "+"; clicar abre, segurar e arrastar move
 func (c *ovCanvas) tab(f ovFrame, name string, xLeft, xRight, y int, title string) {
-	b := c.px(22)
+	b := c.px(16)
 	pad := c.px(8)
-	w := pad + c.textW(title, 13.5, true) + pad + b + c.px(6)
-	h := b + 2*c.px(6)
+	w := pad + c.textW(title, 11.5, true) + c.px(8) + b + c.px(5)
+	h := b + 2*c.px(5)
 	x := xLeft
 	switch {
 	case xLeft == -2: // centralizada
@@ -111,9 +122,9 @@ func (c *ovCanvas) tab(f ovFrame, name string, xLeft, xRight, y int, title strin
 		x = xRight - w
 	}
 	x, y = c.place(f, name, x, y, w, h)
-	c.box(x, y, w, h, 5*c.s, math.Max(1, c.s), ovBg, ovEdge)
-	c.text(x+pad, y+h/2+c.px(5), title, 13.5, ovTitle, true)
-	c.button(x+w-b-c.px(6), y+c.px(6), b, "+", "max:"+name)
+	c.box(x, y, w, h, 5*c.s, math.Max(1, c.s), color.NRGBA{4, 12, 22, 214}, color.NRGBA{120, 90, 40, 190})
+	c.text(x+pad, y+h/2+c.px(4), title, 11.5, ovGold, true)
+	c.button(x+w-b-c.px(5), y+c.px(5), b, "+", "max:"+name)
 	c.hits = append(c.hits, ovHit{image.Rect(x, y, x+w, y+h), "tab:" + name})
 }
 
@@ -254,24 +265,24 @@ func renderOverlayHits(f ovFrame) (*image.RGBA, []ovHit, map[string]image.Rectan
 		return c.img, c.hits, c.panels
 	}
 	top := int(0.065 * float64(f.H))
-	if f.Metrics != nil {
+	if f.Metrics != nil && f.shows("metrics") {
 		if f.MinMetrics {
 			c.tab(f, "metrics", -1, f.W-c.px(18), top, "Desempenho")
 		} else {
 			c.drawMetrics(f)
 		}
 	}
-	if f.HasItems && len(f.Lanes) > 0 {
+	if f.HasItems && len(f.Lanes) > 0 && f.shows("items") {
 		if f.MinItems {
 			c.tab(f, "items", c.px(18), 0, top, "Valor em itens")
 		} else {
 			c.drawItems(f)
 		}
 	}
-	if f.Skill != "" {
+	if f.Skill != "" && f.shows("skill") {
 		c.drawSkill(f)
 	}
-	if len(f.Players) > 0 {
+	if len(f.Players) > 0 && f.shows("scout") {
 		if f.ScoutOpen {
 			c.drawScout(f)
 		} else {
@@ -683,8 +694,8 @@ func (c *ovCanvas) drawStats(x, top, w, bottom int, p ovPlayer) {
 
 func (c *ovCanvas) drawMetrics(f ovFrame) {
 	m := f.Metrics
-	w := c.px(250)
-	x, y := f.W-w-c.px(18), int(0.065*float64(f.H))
+	w := c.px(200)
+	x, y := f.W-w-c.px(16), int(0.065*float64(f.H))
 	type row struct {
 		label, val string
 		cur, avg   float64
@@ -699,8 +710,8 @@ func (c *ovCanvas) drawMetrics(f ovFrame) {
 	if m.KP >= 0 {
 		kp = fmt.Sprintf("%.0f%%", m.KP)
 	}
-	lh := c.px(24)
-	h := c.px(40) + lh*(len(rows)+1)
+	head, lh, pad := c.px(26), c.px(18), c.px(10)
+	h := head + lh*(len(rows)+1) + c.px(6)
 	note := ""
 	switch m.AvgFrom {
 	case "com o campeão":
@@ -709,21 +720,20 @@ func (c *ovCanvas) drawMetrics(f ovFrame) {
 		note = "média: suas últimas partidas"
 	}
 	if note != "" {
-		h += c.px(18)
+		h += c.px(14)
 	}
 	x, y = c.place(f, "metrics", x, y, w, h)
-	c.box(x, y, w, h, 6*c.s, math.Max(1, c.s), ovBg, ovEdge)
-	pad := c.px(12)
+	c.panel(x, y, w, h, head)
+	defer func() { c.hits = append(c.hits, ovHit{image.Rect(x, y, x+w, y+head), "drag:metrics"}) }()
 	mm := int(m.Min)
-	defer func() { c.hits = append(c.hits, ovHit{image.Rect(x, y, x+w, y+c.px(40)), "drag:metrics"}) }()
-	c.text(x+pad, y+c.px(25), "Desempenho", 15, ovTitle, true)
-	bs := c.px(22)
-	c.button(x+w-pad-bs, y+c.px(9), bs, "–", "min:metrics")
-	c.textRight(x+w-pad-bs-c.px(8), y+c.px(25), fmt.Sprintf("%d:%02d", mm, int((m.Min-float64(mm))*60)), 13, ovDim, false)
-	yy := y + c.px(40) + lh - c.px(6)
-	valX := x + c.px(118)
+	c.text(x+pad, y+c.px(17.5), "Desempenho", 12, ovGold, true)
+	bs := c.px(16)
+	c.button(x+w-pad-bs+c.px(4), y+(head-bs)/2, bs, "–", "min:metrics")
+	c.textRight(x+w-pad-bs-c.px(4), y+c.px(17.5), fmt.Sprintf("%d:%02d", mm, int((m.Min-float64(mm))*60)), 11, ovDim, false)
+	yy := y + head + lh - c.px(3)
+	valX := x + c.px(80)
 	for _, r := range rows {
-		c.text(x+pad, yy, r.label, 13.5, ovBody, false)
+		c.text(x+pad, yy, r.label, 11.5, ovBody, false)
 		col := ovTitle
 		if r.avg > 0 {
 			if r.cur >= r.avg {
@@ -731,70 +741,89 @@ func (c *ovCanvas) drawMetrics(f ovFrame) {
 			} else {
 				col = ovRed
 			}
-			c.textRight(x+w-pad, yy, "média "+r.avgTxt, 12, ovDim, false)
+			c.textRight(x+w-pad, yy, "méd. "+r.avgTxt, 10.5, ovDim, false)
 		}
-		c.text(valX, yy, r.val, 14.5, col, true)
+		c.text(valX, yy, r.val, 12.5, col, true)
 		yy += lh
 	}
-	c.text(x+pad, yy, "Part. abates", 13.5, ovBody, false)
-	c.text(valX, yy, kp, 14.5, ovTitle, true)
+	c.text(x+pad, yy, "Part. abates", 11.5, ovBody, false)
+	c.text(valX, yy, kp, 12.5, ovTitle, true)
 	if note != "" {
-		c.text(x+pad, yy+c.px(20), note, 11.5, ovDim, false)
+		c.text(x+pad, yy+c.px(15), note, 10, ovDim, false)
 	}
 }
 
 func (c *ovCanvas) drawItems(f ovFrame) {
-	w := c.px(300)
-	x, y := c.px(18), int(0.065*float64(f.H))
-	lh := c.px(23)
-	h := c.px(40) + lh*(len(f.Lanes)+1) + c.px(4)
+	w := c.px(238)
+	x, y := c.px(16), int(0.065*float64(f.H))
+	head, lh, pad := c.px(26), c.px(18), c.px(10)
+	h := head + lh*(len(f.Lanes)+1) + c.px(10)
 	x, y = c.place(f, "items", x, y, w, h)
-	c.box(x, y, w, h, 6*c.s, math.Max(1, c.s), ovBg, ovEdge)
-	defer func() { c.hits = append(c.hits, ovHit{image.Rect(x, y, x+w, y+c.px(40)), "drag:items"}) }()
-	pad := c.px(12)
-	c.text(x+pad, y+c.px(25), "Valor em itens", 15, ovTitle, true)
-	bs := c.px(22)
-	c.button(x+w-pad-bs, y+c.px(9), bs, "–", "min:items")
-	c.textRight(x+w-pad-bs-c.px(8), y+c.px(25), "você x rival", 12, ovDim, false)
-	yy := y + c.px(40) + lh - c.px(6)
+	c.panel(x, y, w, h, head)
+	defer func() { c.hits = append(c.hits, ovHit{image.Rect(x, y, x+w, y+head), "drag:items"}) }()
+	c.text(x+pad, y+c.px(17.5), "Valor em itens", 12, ovGold, true)
+	bs := c.px(16)
+	c.button(x+w-pad-bs+c.px(4), y+(head-bs)/2, bs, "–", "min:items")
+	c.textRight(x+w-pad-bs-c.px(4), y+c.px(17.5), "você x rival", 10.5, ovDim, false)
+	yy := y + head + lh - c.px(3)
 	for _, l := range f.Lanes {
 		xx := x + pad
 		if l.Lane != "" {
-			c.text(xx, yy, l.Lane, 12.5, ovDim, false)
-			xx += c.px(66)
+			c.text(xx, yy, l.Lane, 10.5, ovDim, false)
+			xx += c.px(52)
 		}
-		names := l.Mine + " x " + l.Them
-		for c.textW(names, 13.5, false) > x+w-pad-c.px(64)-xx && len([]rune(names)) > 6 {
-			r := []rune(names)
-			names = string(r[:len(r)-2]) + "…"
-			names = strings.Replace(names, "……", "…", 1)
-		}
-		c.text(xx, yy, names, 13.5, ovBody, false)
-		c.textRight(x+w-pad, yy, fmtGold(l.Diff), 14, diffCol(l.Diff), true)
+		names := c.fit(l.Mine+" x "+l.Them, 11.5, false, x+w-pad-c.px(50)-xx)
+		c.text(xx, yy, names, 11.5, ovBody, false)
+		c.textRight(x+w-pad, yy, fmtGold(l.Diff), 12, diffCol(l.Diff), true)
 		yy += lh
 	}
-	sep := yy - lh + c.px(9)
-	c.box(x+pad, sep, w-2*pad, int(math.Max(1, c.s)), 0, 0, color.NRGBA{60, 60, 65, 255}, color.NRGBA{60, 60, 65, 255})
+	sep := yy - lh + c.px(6)
+	line := color.NRGBA{70, 62, 45, 200}
+	c.box(x+pad, sep, w-2*pad, int(math.Max(1, c.s)), 0, 0, line, line)
 	yy += c.px(4)
-	c.text(x+pad, yy, "Time", 14, ovTitle, true)
-	c.textRight(x+w-pad, yy, fmtGold(f.TeamDiff), 15, diffCol(f.TeamDiff), true)
+	c.text(x+pad, yy, "Time", 12, ovTitle, true)
+	c.textRight(x+w-pad, yy, fmtGold(f.TeamDiff), 12.5, diffCol(f.TeamDiff), true)
 }
 
+// mini barra de habilidades (Q W E R) com a que deve ser evoluída em destaque e os pontos de cada uma
 func (c *ovCanvas) drawSkill(f ovFrame) {
+	key, gap, pad := c.px(28), c.px(5), c.px(8)
 	label := fmt.Sprintf("Nível %d · evolua", f.Level)
-	key := c.px(34)
-	pad := c.px(12)
-	tw := c.textW(label, 15, true)
-	w := pad + tw + c.px(10) + key + pad
-	h := key + 2*c.px(7)
+	w := 2*pad + 4*key + 3*gap
+	lh := c.px(16)
+	h := pad + lh + key + c.px(9) + pad
 	x := f.W/2 - w/2
-	y := int(0.775*float64(f.H)) - h/2
+	y := int(0.765*float64(f.H)) - h/2
 	x, y = c.place(f, "skill", x, y, w, h)
-	c.box(x, y, w, h, 6*c.s, math.Max(1, c.s), ovBg, ovEdge)
+	c.box(x, y, w, h, 6*c.s, math.Max(1, c.s), color.NRGBA{4, 12, 22, 214}, color.NRGBA{120, 90, 40, 190})
 	c.hits = append(c.hits, ovHit{image.Rect(x, y, x+w, y+h), "drag:skill"})
-	c.text(x+pad, y+h/2+c.px(5.5), label, 15, ovTitle, true)
-	kx, ky := x+pad+tw+c.px(10), y+c.px(7)
-	c.box(kx, ky, key, key, 4*c.s, math.Max(2, 2*c.s), color.NRGBA{42, 36, 16, 255}, color.NRGBA{240, 192, 64, 255})
-	kw := c.textW(f.Skill, 19, true)
-	c.text(kx+(key-kw)/2, ky+key/2+c.px(7), f.Skill, 19, ovTitle, true)
+	c.textCenter(x+w/2, y+pad+c.px(11), label, 11, ovDim, false)
+	ky := y + pad + lh + c.px(2)
+	maxLv := [4]int{5, 5, 5, 3}
+	for i, k := range []string{"Q", "W", "E", "R"} {
+		kx := x + pad + i*(key+gap)
+		on := k == f.Skill
+		fill, edge, tcol := color.NRGBA{22, 26, 32, 240}, color.NRGBA{70, 70, 75, 255}, ovDim
+		bw := math.Max(1, c.s)
+		if on {
+			fill, edge, tcol = color.NRGBA{58, 45, 14, 250}, color.NRGBA{240, 192, 64, 255}, color.NRGBA{255, 236, 180, 255}
+			bw = math.Max(2, 2*c.s)
+			c.box(kx-c.px(3), ky-c.px(3), key+c.px(6), key+c.px(6), 6*c.s, 0, color.NRGBA{240, 192, 64, 60}, color.NRGBA{240, 192, 64, 60})
+		}
+		c.box(kx, ky, key, key, 4*c.s, bw, fill, edge)
+		fs := 14.0
+		tw := c.textW(k, fs, true)
+		c.text(kx+(key-tw)/2, ky+key/2+c.px(5), k, fs, tcol, true)
+		// pontos já colocados
+		n := maxLv[i]
+		dot, dg := c.px(4), c.px(2)
+		dx := kx + (key-(n*dot+(n-1)*dg))/2
+		for j := 0; j < n; j++ {
+			col := color.NRGBA{60, 60, 65, 255}
+			if j < f.AbLv[i] {
+				col = ovGold
+			}
+			c.box(dx+j*(dot+dg), ky+key+c.px(4), dot, dot, 1*c.s, 0, col, col)
+		}
+	}
 }

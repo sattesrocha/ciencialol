@@ -12,3 +12,7 @@ type ovGameWin struct {
 func ovGameWindow() (ovGameWin, bool)                    { return ovGameWin{}, false }
 func ovShow(gw ovGameWin, img *image.RGBA, hits []ovHit) {}
 func ovHide()                                            {}
+
+func ovDragShow(x, y int, img *image.RGBA) {}
+func ovDragMove(x, y int)                  {}
+func ovDragHide()                          {}

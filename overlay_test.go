@@ -80,8 +80,24 @@ func TestOverlayNextSkill(t *testing.T) {
 	if k, _ := nextSkill(d, order); k != "Q" {
 		t.Fatalf("got %s", k)
 	}
-	if k, _ := nextSkill(d, nil); k != "" {
-		t.Fatal("sem ordem deveria ser vazio")
+	// sem ordem do op.gg: ultimate primeiro (nível 7, R ainda no zero)
+	if k, _ := nextSkill(d, nil); k != "R" {
+		t.Fatalf("sem ordem: %s", k)
+	}
+	// ordem curta que já acabou: continua sugerindo pela habilidade que a build maximiza
+	d.ActivePlayer.Level = 12
+	d.ActivePlayer.Abilities.Q.AbilityLevel, d.ActivePlayer.Abilities.W.AbilityLevel = 5, 2
+	d.ActivePlayer.Abilities.E.AbilityLevel, d.ActivePlayer.Abilities.R.AbilityLevel = 2, 2
+	short := []string{"Q", "E", "W", "Q", "Q", "R", "Q", "E", "Q", "E"}
+	if k, _ := nextSkill(d, short); k != "E" {
+		t.Fatalf("ordem curta: %s", k)
+	}
+	// limite por nível: no nível 3 não dá pra ter Q 3
+	d.ActivePlayer.Level = 3
+	d.ActivePlayer.Abilities.Q.AbilityLevel, d.ActivePlayer.Abilities.W.AbilityLevel = 2, 0
+	d.ActivePlayer.Abilities.E.AbilityLevel, d.ActivePlayer.Abilities.R.AbilityLevel = 0, 0
+	if k, _ := nextSkill(d, []string{"Q", "Q", "Q"}); k == "Q" || k == "" {
+		t.Fatalf("limite por nível: %s", k)
 	}
 }
 
@@ -323,5 +339,23 @@ func TestOverlayLoadingFit(t *testing.T) {
 		fh, _ := os.Create(filepath.Join(dir, "encaixe.png"))
 		_ = png.Encode(fh, img)
 		fh.Close()
+	}
+}
+
+func TestOverlayPieces(t *testing.T) {
+	d := sampleLD(t)
+	m, _ := calcMetrics(d, testPrices, ovAvg{})
+	lanes, team, _ := calcItemDiff(d, testPrices)
+	f := ovFrame{W: 1920, H: 1080, Metrics: &m, Lanes: lanes, TeamDiff: team, HasItems: true, Skill: "Q", Level: 7, AbLv: [4]int{3, 1, 2, 0}}
+	_, _, all := renderOverlayHits(f)
+	f.Only = "metrics"
+	_, _, only := renderOverlayHits(f)
+	if len(only) != 1 || only["metrics"] != all["metrics"] {
+		t.Fatalf("só um painel: %v", only)
+	}
+	f.Only, f.Hide = "", "metrics"
+	_, _, rest := renderOverlayHits(f)
+	if _, ok := rest["metrics"]; ok || len(rest) != len(all)-1 {
+		t.Fatalf("sem um painel: %v", rest)
 	}
 }

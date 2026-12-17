@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -274,18 +275,59 @@ func nextSkill(d *ldAll, order []string) (string, int) {
 	lv := map[string]int{"Q": ab.Q.AbilityLevel, "W": ab.W.AbilityLevel, "E": ab.E.AbilityLevel, "R": ab.R.AbilityLevel}
 	spent := lv["Q"] + lv["W"] + lv["E"] + lv["R"]
 	level := d.ActivePlayer.Level
-	if len(order) == 0 || level <= spent {
+	if level <= spent {
 		return "", level
 	}
-	max := map[string]int{"Q": 5, "W": 5, "E": 5, "R": 3}
-	// segue a ordem: a primeira habilidade que ainda está abaixo do que a ordem pede neste ponto
+	// limites do jogo: básicas até (nível+1)/2 e no máximo 5; ultimate nos níveis 6, 11 e 16
+	can := func(k string) bool {
+		if k == "R" {
+			rc := 0
+			switch {
+			case level >= 16:
+				rc = 3
+			case level >= 11:
+				rc = 2
+			case level >= 6:
+				rc = 1
+			}
+			return lv["R"] < rc
+		}
+		return lv[k] < 5 && lv[k] < (level+1)/2
+	}
+	// 1) segue a ordem do op.gg: a primeira que ainda está abaixo do que a ordem pede neste ponto
 	want := map[string]int{}
 	for i, k := range order {
 		want[k]++
-		if i < spent {
-			continue
+		if i >= spent && lv[k] < want[k] && can(k) {
+			return k, level
 		}
-		if lv[k] < want[k] && lv[k] < max[k] && (k != "R" || level >= 6+5*lv["R"]) {
+	}
+	// 2) a ordem acabou ou foi seguida diferente: ultimate primeiro, depois quem a build maximiza antes
+	prio := []string{"R"}
+	seen := map[string]bool{"R": true}
+	cnt := map[string]int{}
+	for _, k := range order {
+		cnt[k]++
+		if cnt[k] == 5 && !seen[k] {
+			prio, seen[k] = append(prio, k), true
+		}
+	}
+	type kc struct {
+		k string
+		n int
+	}
+	var rest []kc
+	for _, k := range []string{"Q", "W", "E"} {
+		if !seen[k] {
+			rest = append(rest, kc{k, cnt[k]})
+		}
+	}
+	sort.SliceStable(rest, func(i, j int) bool { return rest[i].n > rest[j].n })
+	for _, r := range rest {
+		prio = append(prio, r.k)
+	}
+	for _, k := range prio {
+		if can(k) {
 			return k, level
 		}
 	}
@@ -327,6 +369,7 @@ type ovDrag struct {
 	tab           bool
 	start, origin image.Point
 	moved         bool
+	size          image.Point // tamanho do painel (pra não sair da tela)
 }
 
 // posições dos painéis em pixels: as gravadas (frações da tela) e a do arraste em andamento
@@ -382,7 +425,9 @@ func (o *overlayApp) press(x, y int) {
 	o.poke()
 }
 
-// mouse andou com o botão apertado: arrasta o painel
+// mouse andou com o botão apertado: arrasta o painel.
+// No começo do arraste: redesenha a tela sem esse painel e põe o painel numa janelinha própria;
+// depois, cada movimento só muda a janelinha de lugar (nada é redesenhado).
 func (o *overlayApp) dragMove(x, y int) {
 	o.mu.Lock()
 	d := o.drag
@@ -395,16 +440,51 @@ func (o *overlayApp) dragMove(x, y int) {
 		o.mu.Unlock()
 		return
 	}
+	first := !d.moved
 	d.moved = true
 	if o.livePos == nil {
 		o.livePos = map[string]image.Point{}
 	}
-	o.livePos[d.name] = d.origin.Add(delta)
-	f, gw, ok := o.lastFrame, o.lastGW, o.shown
-	o.mu.Unlock()
-	if ok {
-		o.redraw(f, gw)
+	f, gw, shown := o.lastFrame, o.lastGW, o.shown
+	np := d.origin.Add(delta)
+	if d.size.X > 0 {
+		np.X = max(0, min(np.X, gw.W-d.size.X))
+		np.Y = max(0, min(np.Y, gw.H-d.size.Y))
 	}
+	o.livePos[d.name] = np
+	o.mu.Unlock()
+	if !shown {
+		return
+	}
+	if first {
+		o.paintMu.Lock()
+		f.Pos = o.framePos(o.config(), f.W, f.H)
+		piece := f
+		piece.Only = d.name
+		pimg, _, ppanels := renderOverlayHits(piece)
+		r, ok := ppanels[d.name]
+		if pimg == nil || !ok || r.Empty() {
+			o.paintMu.Unlock()
+			return
+		}
+		small := image.NewRGBA(image.Rect(0, 0, r.Dx(), r.Dy()))
+		for yy := 0; yy < r.Dy(); yy++ {
+			copy(small.Pix[yy*small.Stride:yy*small.Stride+r.Dx()*4], pimg.Pix[pimg.PixOffset(r.Min.X, r.Min.Y+yy):pimg.PixOffset(r.Min.X, r.Min.Y+yy)+r.Dx()*4])
+		}
+		rest := f
+		rest.Hide = d.name
+		rimg, _, _ := renderOverlayHits(rest)
+		o.mu.Lock()
+		d.size = r.Size()
+		o.mu.Unlock()
+		ovDragShow(gw.X+np.X, gw.Y+np.Y, small)
+		if rimg != nil {
+			ovShow(gw, rimg, nil)
+		}
+		o.paintMu.Unlock()
+		return
+	}
+	ovDragMove(gw.X+np.X, gw.Y+np.Y)
 }
 
 // soltou o botão: grava a posição (ou, se foi só um clique na aba, abre o painel)
@@ -421,6 +501,12 @@ func (o *overlayApp) release() {
 	delete(o.livePos, d.name)
 	gw := o.lastGW
 	o.mu.Unlock()
+	if d.moved {
+		defer func() {
+			o.redrawNow()
+			ovDragHide()
+		}()
+	}
 	if d.moved && moved && gw.W > 0 && gw.H > 0 {
 		np := map[string][2]float64{}
 		for k, v := range c.Pos {
@@ -464,21 +550,25 @@ func (o *overlayApp) poke() {
 	}
 }
 
-// redesenha o último quadro com a posição nova (durante o arraste, sem esperar o laço)
-func (o *overlayApp) redraw(f ovFrame, gw ovGameWin) {
-	o.paintMu.Lock()
-	defer o.paintMu.Unlock()
-	if time.Since(o.dragAt) < 35*time.Millisecond {
+// redesenha o último quadro já (com as posições gravadas)
+func (o *overlayApp) redrawNow() {
+	o.mu.Lock()
+	f, gw, shown := o.lastFrame, o.lastGW, o.shown
+	o.mu.Unlock()
+	if !shown {
 		return
 	}
-	o.dragAt = time.Now()
-	f.Pos = o.framePos(o.config(), f.W, f.H)
+	o.paintMu.Lock()
+	defer o.paintMu.Unlock()
+	c := o.config()
+	f.Pos = o.framePos(c, f.W, f.H)
+	f.MinMetrics, f.MinItems = c.MinMetrics, c.MinItems
 	img, hits, panels := renderOverlayHits(f)
 	if img == nil {
 		return
 	}
 	o.mu.Lock()
-	o.hits, o.panels = hits, panels
+	o.hits, o.panels, o.lastFrame = hits, panels, f
 	o.mu.Unlock()
 	ovShow(gw, img, hits)
 }
@@ -626,6 +716,8 @@ func (o *overlayApp) step() time.Duration {
 		}
 		if cfg.Skills {
 			f.Skill, f.Level = nextSkill(d, skills)
+			ab := d.ActivePlayer.Abilities
+			f.AbLv = [4]int{ab.Q.AbilityLevel, ab.W.AbilityLevel, ab.E.AbilityLevel, ab.R.AbilityLevel}
 		}
 	}
 	mode := "partida"
@@ -642,7 +734,10 @@ func (o *overlayApp) step() time.Duration {
 	sig, fast := f.sig()+pos, fmt.Sprintf("%dx%d%s|%s%d|%v|%v%v|%v", f.W, f.H, pos, f.Skill, f.Level, len(f.Players), f.MinMetrics, f.MinItems, f.Pos)
 	// métricas mudam todo segundo: redesenha no máximo a cada 4 s, a não ser que a habilidade mude
 	due := loading || fast != o.lastFast || time.Since(o.lastAt) >= 4*time.Second
-	if !o.shown || (sig != o.lastSig && due) {
+	o.mu.Lock()
+	dragging := o.drag != nil && o.drag.moved
+	o.mu.Unlock()
+	if !dragging && (!o.shown || (sig != o.lastSig && due)) {
 		o.paintMu.Lock()
 		img, hits, panels := renderOverlayHits(f)
 		if img != nil {
@@ -729,6 +824,11 @@ func (o *overlayApp) ensureGameData(d *ldAll) {
 			b, err := opggChampBuild(me.ChampionName, champKeyOf(me), pos)
 			if err != nil {
 				diag("overlay: ordem de habilidades: %v", err)
+				time.AfterFunc(30*time.Second, func() { // tenta de novo daqui a pouco
+					o.mu.Lock()
+					o.skillsOn = false
+					o.mu.Unlock()
+				})
 				return
 			}
 			o.mu.Lock()
@@ -750,8 +850,14 @@ type ovFrame struct {
 	HasItems             bool
 	Skill                string
 	Level                int
+	AbLv                 [4]int // pontos em Q, W, E, R
+	Only, Hide           string // pro arraste: desenhar só um painel / todos menos um
 	MinMetrics, MinItems bool
 	Pos                  map[string]image.Point
+}
+
+func (f ovFrame) shows(name string) bool {
+	return (f.Only == "" || f.Only == name) && f.Hide != name
 }
 
 // assinatura do que aparece na tela (só redesenha quando muda)
