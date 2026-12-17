@@ -590,7 +590,7 @@ func (o *overlayApp) step() time.Duration {
 	f.MinMetrics, f.MinItems = cfg.MinMetrics, cfg.MinItems
 	f.Pos = o.framePos(cfg, gw.W, gw.H)
 	f.Loading = loading
-	if cfg.Loading {
+	if cfg.Loading && loading { // só na tela de carregamento; na partida não aparece (fica no app, em Partida atual)
 		f.Players = scout.view()
 		open := loading // aberto no carregamento; na partida vira a aba "Partida" (abre com um clique)
 		o.mu.Lock()
