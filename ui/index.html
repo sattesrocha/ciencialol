@@ -3598,8 +3598,11 @@ async function renderCelular(){
       <label class="opt"><input type="checkbox" data-ovk="metrics" ${ov.metrics?"checked":""}><span class="sw"></span><span>Desempenho<small>Farm, ouro, visão e participação, com a sua média</small></span></label>
       <label class="opt"><input type="checkbox" data-ovk="items" ${ov.items?"checked":""}><span class="sw"></span><span>Valor em itens<small>Diferença por rota e do time</small></span></label>
       <label class="opt"><input type="checkbox" data-ovk="skills" ${ov.skills?"checked":""}><span class="sw"></span><span>Ordem de habilidades<small>Qual evoluir quando sobra ponto</small></span></label>
+      <p class="note" style="margin:10px 0 0">Na partida, segure o título de um painel pra mudar ele de lugar.</p>
+      ${ov.pos && Object.keys(ov.pos).length ? `<button class="btn sm ghost" id="ovReset" style="margin-top:8px">↩️ Voltar os painéis pro lugar</button>` : ""}
     </div></div>
   </div>`;
+  if($("#ovReset")) $("#ovReset").onclick=async()=>{ try{ await window.overlaySet(JSON.stringify({...ov,pos:{}})); toast("Painéis de volta ao lugar"); }catch(err){ toast("Não deu: "+(err.message||err), 6000); } renderCelular(); };
   document.querySelectorAll("[data-ovk]").forEach(el=>el.onchange=async()=>{ const c={...ov,[el.dataset.ovk]:el.checked}; try{ await window.overlaySet(JSON.stringify(c)); }catch(err){ toast("Não deu: "+(err.message||err), 6000); } renderCelular(); });
   $("#celOn").onchange=async e=>{ e.target.disabled=true; try{ await window.remoteEnable(e.target.checked?"1":"0"); }catch(err){ toast("Não deu pra ligar: "+(err.message||err), 6000); } renderCelular(); };
   $("#ntOn").onchange=async e=>{ e.target.disabled=true; try{ await window.remoteNtfy(JSON.stringify({on:e.target.checked})); }catch(err){ toast("Não deu: "+(err.message||err), 6000); } renderCelular(); };
@@ -3837,6 +3840,9 @@ $("#admSave").onclick=async()=>{
 /* ============ NOVIDADES ============ */
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
+  { id:"2026-12-16d", date:"16 de dezembro", items:[
+    ["✋","<b>Painéis do overlay móveis</b>: na partida, segure o título de um painel (ou a aba minimizada, ou o aviso de habilidade) e arraste pra onde quiser. O app lembra o lugar; pra voltar ao padrão, use o botão na aba Celular."],
+  ]},
   { id:"2026-12-16c", date:"16 de dezembro", items:[
     ["🛠️","<b>Botões do overlay</b>: o <b>–</b> e o <b>+</b> dos painéis agora funcionam durante a partida."],
   ]},

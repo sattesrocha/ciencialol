@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"image"
+	"strings"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -168,11 +170,11 @@ func TestOverlayMinimize(t *testing.T) {
 	m, _ := calcMetrics(d, testPrices, ovAvg{})
 	lanes, team, _ := calcItemDiff(d, testPrices)
 	f := ovFrame{W: 1920, H: 1080, Metrics: &m, Lanes: lanes, TeamDiff: team, HasItems: true, Skill: "Q", Level: 7}
-	_, hits := renderOverlayHits(f)
+	_, hits, _ := renderOverlayHits(f)
 	acts := map[string]bool{}
 	for _, h := range hits {
 		acts[h.Action] = true
-		if h.R.Dx() > 60 { // botões são pequenos: o resto do painel deixa o clique passar
+		if (strings.HasPrefix(h.Action, "min:") || strings.HasPrefix(h.Action, "max:")) && h.R.Dx() > 60 { // botões são pequenos
 			t.Fatalf("área clicável grande demais: %v", h)
 		}
 	}
@@ -180,7 +182,7 @@ func TestOverlayMinimize(t *testing.T) {
 		t.Fatalf("faltam botões: %v", acts)
 	}
 	f.MinMetrics, f.MinItems = true, true
-	img, hits := renderOverlayHits(f)
+	img, hits, _ := renderOverlayHits(f)
 	acts = map[string]bool{}
 	for _, h := range hits {
 		acts[h.Action] = true
@@ -205,5 +207,41 @@ func TestOverlayMinimize(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(o.path); len(b) == 0 {
 		t.Fatal("não gravou")
+	}
+}
+
+func TestOverlayDrag(t *testing.T) {
+	d := sampleLD(t)
+	m, _ := calcMetrics(d, testPrices, ovAvg{})
+	f := ovFrame{W: 1920, H: 1080, Metrics: &m}
+	_, hits, panels := renderOverlayHits(f)
+	o := &overlayApp{path: filepath.Join(t.TempDir(), "overlay.json"), wake: make(chan struct{}, 1), cfg: ovConfig{On: true},
+		hits: hits, panels: panels, lastGW: ovGameWin{W: 1920, H: 1080}}
+	start := panels["metrics"].Min.Add(image.Pt(30, 15)) // no título
+	o.press(start.X, start.Y)
+	if o.drag == nil {
+		t.Fatal("não começou a arrastar")
+	}
+	o.dragMove(start.X-600, start.Y+300)
+	o.release()
+	p, ok := o.cfg.Pos["metrics"]
+	if !ok {
+		t.Fatal("posição não gravada")
+	}
+	want := panels["metrics"].Min.Add(image.Pt(-600, 300))
+	if int(p[0]*1920+0.5) != want.X || int(p[1]*1080+0.5) != want.Y {
+		t.Fatalf("posição %v, queria %v", p, want)
+	}
+	// desenha no lugar novo
+	f.Pos = o.framePos(o.cfg, 1920, 1080)
+	_, _, panels2 := renderOverlayHits(f)
+	if panels2["metrics"].Min != want {
+		t.Fatalf("desenhou em %v", panels2["metrics"].Min)
+	}
+	// arrastar pra fora da tela fica preso na borda
+	f.Pos = map[string]image.Point{"metrics": {5000, -50}}
+	_, _, panels3 := renderOverlayHits(f)
+	if r := panels3["metrics"]; r.Max.X != 1920 || r.Min.Y != 0 {
+		t.Fatalf("saiu da tela: %v", r)
 	}
 }

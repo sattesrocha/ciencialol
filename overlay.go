@@ -33,6 +33,8 @@ type ovConfig struct {
 	// painéis minimizados (clicando no "–" do próprio painel)
 	MinMetrics bool `json:"minMetrics"`
 	MinItems   bool `json:"minItems"`
+	// posição escolhida arrastando (canto de cima à esquerda, em fração da tela); vazio = padrão
+	Pos map[string][2]float64 `json:"pos,omitempty"`
 }
 
 // ---- dados ao vivo do jogo ----
@@ -472,25 +474,53 @@ type overlayApp struct {
 	path string
 	cfg  ovConfig
 
-	gameKey  string // muda a cada partida
-	slots    []ovSlot
-	slotsOn  bool
-	prices   map[int]int
-	avg      ovAvg
-	avgDone  bool
-	skills   []string
-	skillsOn bool
-	lastSig  string
-	lastFast string
-	lastAt   time.Time
-	shown    bool
-	lastNote string
-	hits     []ovHit
-	wake     chan struct{}
+	gameKey   string // muda a cada partida
+	slots     []ovSlot
+	slotsOn   bool
+	prices    map[int]int
+	avg       ovAvg
+	avgDone   bool
+	skills    []string
+	skillsOn  bool
+	lastSig   string
+	lastFast  string
+	lastAt    time.Time
+	shown     bool
+	lastNote  string
+	hits      []ovHit
+	panels    map[string]image.Rectangle
+	lastFrame ovFrame
+	lastGW    ovGameWin
+	drag      *ovDrag
+	livePos   map[string]image.Point
+	dragAt    time.Time
+	paintMu   sync.Mutex
+	wake      chan struct{}
 }
 
-// clique num painel (coordenadas da janela do overlay)
-func (o *overlayApp) click(x, y int) {
+type ovDrag struct {
+	name          string
+	tab           bool
+	start, origin image.Point
+	moved         bool
+}
+
+// posições dos painéis em pixels: as gravadas (frações da tela) e a do arraste em andamento
+func (o *overlayApp) framePos(cfg ovConfig, w, h int) map[string]image.Point {
+	m := map[string]image.Point{}
+	for k, v := range cfg.Pos {
+		m[k] = image.Pt(int(v[0]*float64(w)), int(v[1]*float64(h)))
+	}
+	o.mu.Lock()
+	for k, v := range o.livePos {
+		m[k] = v
+	}
+	o.mu.Unlock()
+	return m
+}
+
+// botão do mouse apertado em x,y (coordenadas do jogo)
+func (o *overlayApp) press(x, y int) {
 	o.mu.Lock()
 	act := ""
 	for _, h := range o.hits {
@@ -500,6 +530,12 @@ func (o *overlayApp) click(x, y int) {
 		}
 	}
 	c := o.cfg
+	kind, name, _ := strings.Cut(act, ":")
+	if kind == "drag" || kind == "tab" {
+		o.drag = &ovDrag{name: name, tab: kind == "tab", start: image.Pt(x, y), origin: o.panels[name].Min}
+		o.mu.Unlock()
+		return
+	}
 	o.mu.Unlock()
 	switch act {
 	case "min:metrics", "max:metrics":
@@ -511,10 +547,101 @@ func (o *overlayApp) click(x, y int) {
 	}
 	diag("overlay: clique em %d,%d: %s", x, y, act)
 	o.setConfig(c)
+	o.poke()
+}
+
+// mouse andou com o botão apertado: arrasta o painel
+func (o *overlayApp) dragMove(x, y int) {
+	o.mu.Lock()
+	d := o.drag
+	if d == nil {
+		o.mu.Unlock()
+		return
+	}
+	delta := image.Pt(x, y).Sub(d.start)
+	if !d.moved && delta.X*delta.X+delta.Y*delta.Y < 25 {
+		o.mu.Unlock()
+		return
+	}
+	d.moved = true
+	if o.livePos == nil {
+		o.livePos = map[string]image.Point{}
+	}
+	o.livePos[d.name] = d.origin.Add(delta)
+	f, gw, ok := o.lastFrame, o.lastGW, o.shown
+	o.mu.Unlock()
+	if ok {
+		o.redraw(f, gw)
+	}
+}
+
+// soltou o botão: grava a posição (ou, se foi só um clique na aba, abre o painel)
+func (o *overlayApp) release() {
+	o.mu.Lock()
+	d := o.drag
+	o.drag = nil
+	if d == nil {
+		o.mu.Unlock()
+		return
+	}
+	c := o.cfg
+	p, moved := o.livePos[d.name]
+	delete(o.livePos, d.name)
+	gw := o.lastGW
+	o.mu.Unlock()
+	if d.moved && moved && gw.W > 0 && gw.H > 0 {
+		np := map[string][2]float64{}
+		for k, v := range c.Pos {
+			np[k] = v
+		}
+		np[d.name] = [2]float64{float64(p.X) / float64(gw.W), float64(p.Y) / float64(gw.H)}
+		c.Pos = np
+		diag("overlay: painel %s movido para %d,%d", d.name, p.X, p.Y)
+	} else if d.tab {
+		switch d.name {
+		case "metrics":
+			c.MinMetrics = false
+		case "items":
+			c.MinItems = false
+		}
+		diag("overlay: aba %s aberta", d.name)
+	} else {
+		return
+	}
+	o.setConfig(c)
+	o.poke()
+}
+
+// clique simples (apertou e soltou no mesmo lugar)
+func (o *overlayApp) click(x, y int) {
+	o.press(x, y)
+	o.release()
+}
+
+func (o *overlayApp) poke() {
 	select {
 	case o.wake <- struct{}{}:
 	default:
 	}
+}
+
+// redesenha o último quadro com a posição nova (durante o arraste, sem esperar o laço)
+func (o *overlayApp) redraw(f ovFrame, gw ovGameWin) {
+	o.paintMu.Lock()
+	defer o.paintMu.Unlock()
+	if time.Since(o.dragAt) < 35*time.Millisecond {
+		return
+	}
+	o.dragAt = time.Now()
+	f.Pos = o.framePos(o.config(), f.W, f.H)
+	img, hits, panels := renderOverlayHits(f)
+	if img == nil {
+		return
+	}
+	o.mu.Lock()
+	o.hits, o.panels = hits, panels
+	o.mu.Unlock()
+	ovShow(gw, img, hits)
 }
 
 // anota no registro só quando o estado muda (pra não encher o arquivo)
@@ -616,6 +743,7 @@ func (o *overlayApp) step() time.Duration {
 	var f ovFrame
 	f.W, f.H = gw.W, gw.H
 	f.MinMetrics, f.MinItems = cfg.MinMetrics, cfg.MinItems
+	f.Pos = o.framePos(cfg, gw.W, gw.H)
 	if loading {
 		if !cfg.Loading {
 			o.hide()
@@ -660,18 +788,20 @@ func (o *overlayApp) step() time.Duration {
 	}
 	o.note("%s, jogo %dx%d em %d,%d, desenhando", mode, gw.W, gw.H, gw.X, gw.Y)
 	pos := fmt.Sprintf("@%d,%d", gw.X, gw.Y)
-	sig, fast := f.sig()+pos, fmt.Sprintf("%dx%d%s|%s%d|%v|%v%v", f.W, f.H, pos, f.Skill, f.Level, len(f.Slots), f.MinMetrics, f.MinItems)
+	sig, fast := f.sig()+pos, fmt.Sprintf("%dx%d%s|%s%d|%v|%v%v|%v", f.W, f.H, pos, f.Skill, f.Level, len(f.Slots), f.MinMetrics, f.MinItems, f.Pos)
 	// métricas mudam todo segundo: redesenha no máximo a cada 4 s, a não ser que a habilidade mude
 	due := loading || fast != o.lastFast || time.Since(o.lastAt) >= 4*time.Second
 	if !o.shown || (sig != o.lastSig && due) {
-		img, hits := renderOverlayHits(f)
+		o.paintMu.Lock()
+		img, hits, panels := renderOverlayHits(f)
 		if img != nil {
 			o.mu.Lock()
-			o.hits = hits
+			o.hits, o.panels, o.lastFrame, o.lastGW = hits, panels, f, gw
 			o.mu.Unlock()
 			ovShow(gw, img, hits)
 			o.shown, o.lastSig, o.lastFast, o.lastAt = true, sig, fast, time.Now()
 		}
+		o.paintMu.Unlock()
 	}
 	if loading {
 		return 700 * time.Millisecond
@@ -860,6 +990,7 @@ type ovFrame struct {
 	Skill                string
 	Level                int
 	MinMetrics, MinItems bool
+	Pos                  map[string]image.Point
 }
 
 // assinatura do que aparece na tela (só redesenha quando muda)
@@ -876,6 +1007,6 @@ func (f ovFrame) sig() string {
 	for _, l := range f.Lanes {
 		fmt.Fprintf(&b, "%s%d;", l.Lane, l.Diff/50)
 	}
-	fmt.Fprintf(&b, "t%d|s%s%d|%v%v", f.TeamDiff/50, f.Skill, f.Level, f.MinMetrics, f.MinItems)
+	fmt.Fprintf(&b, "t%d|s%s%d|%v%v|%v", f.TeamDiff/50, f.Skill, f.Level, f.MinMetrics, f.MinItems, f.Pos)
 	return b.String()
 }

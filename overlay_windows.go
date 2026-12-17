@@ -240,12 +240,18 @@ func ovMouseWatch() {
 		}
 		st, _, _ := pOvGetAsyncKeyState.Call(0x01) // VK_LBUTTON
 		now := st&0x8000 != 0
-		if now && !down {
-			var pt ovPoint
-			pOvGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
+		var pt ovPoint
+		pOvGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
+		x, y := int(pt.X)-gw.X, int(pt.Y)-gw.Y
+		switch {
+		case now && !down:
 			if g, ok := ovGameWindow(); ok && g.Front {
-				overlay.click(int(pt.X)-gw.X, int(pt.Y)-gw.Y)
+				overlay.press(x, y)
 			}
+		case now && down:
+			overlay.dragMove(x, y)
+		case !now && down:
+			overlay.release()
 		}
 		down = now
 	}
