@@ -509,6 +509,7 @@ func (o *overlayApp) click(x, y int) {
 	default:
 		return
 	}
+	diag("overlay: clique em %d,%d: %s", x, y, act)
 	o.setConfig(c)
 	select {
 	case o.wake <- struct{}{}:

@@ -80,7 +80,7 @@ func (c *ovCanvas) button(x, y, size int, sym, action string) {
 	c.box(x, y, size, size, 3*c.s, math.Max(1, c.s), color.NRGBA{30, 35, 40, 240}, ovEdge)
 	w := c.textW(sym, 15, true)
 	c.text(x+(size-w)/2, y+size/2+c.px(5.5), sym, 15, ovTitle, true)
-	c.hits = append(c.hits, ovHit{image.Rect(x, y, x+size, y+size), action})
+	c.hits = append(c.hits, ovHit{image.Rect(x, y, x+size, y+size).Inset(-c.px(6)), action}) // margem pra acertar fácil
 }
 
 // painel minimizado: aba pequena com o nome e "+"; clicar em qualquer parte abre

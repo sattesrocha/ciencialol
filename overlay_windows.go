@@ -93,10 +93,9 @@ type ovGameWin struct {
 }
 
 var (
-	ovHwnd      uintptr // desenho (deixa todo clique passar)
-	ovClickHwnd uintptr // só os botões: invisível, recebe clique onde há botão
-	ovOnce      sync.Once
-	ovCmds      = make(chan func(), 4)
+	ovHwnd uintptr // desenho (deixa todo clique passar)
+	ovOnce sync.Once
+	ovCmds = make(chan func(), 4)
 )
 
 func ovUTF16(s string) *uint16 { p, _ := syscall.UTF16PtrFromString(s); return p }
@@ -122,20 +121,13 @@ func ovGameWindow() (ovGameWin, bool) {
 	if w <= 0 || hh <= 0 {
 		return ovGameWin{}, false
 	}
-	return ovGameWin{X: int(pt.X), Y: int(pt.Y), W: w, H: hh, Front: fg == h || (ovHwnd != 0 && fg == ovHwnd) || (ovClickHwnd != 0 && fg == ovClickHwnd)}, true
+	return ovGameWin{X: int(pt.X), Y: int(pt.Y), W: w, H: hh, Front: fg == h || (ovHwnd != 0 && fg == ovHwnd)}, true
 }
 
-// Só os painéis recebem clique: nos pixels transparentes a janela em camadas deixa o clique ir
-// direto pro jogo. A janela nunca pega o foco.
 func ovWndProc(hwnd, msg, wp, lp uintptr) uintptr {
-	const wmMouseActivate, wmLButtonDown, maNoActivate = 0x0021, 0x0201, 3
-	switch msg {
-	case wmMouseActivate:
-		return maNoActivate
-	case wmLButtonDown:
-		x, y := int(int16(lp&0xffff)), int(int16((lp>>16)&0xffff))
-		go overlay.click(x, y)
-		return 0
+	const wmNCHitTest = 0x0084
+	if msg == wmNCHitTest {
+		return ^uintptr(0) // HTTRANSPARENT
 	}
 	r, _, _ := pOvDefWindowProcW.Call(hwnd, msg, wp, lp)
 	return r
@@ -166,13 +158,7 @@ func ovStart() bool {
 				diag("overlay: não criou a janela: %v", err)
 			}
 			ovHwnd = h
-			hc, _, err := pOvCreateWindowExW.Call(wsExLayered|wsExTopmost|wsExToolWindow|wsExNoActivate,
-				uintptr(unsafe.Pointer(cls)), uintptr(unsafe.Pointer(ovUTF16("Ciência LOL botões"))), wsPopup,
-				0, 0, 1, 1, 0, 0, inst, 0)
-			if hc == 0 {
-				diag("overlay: não criou a janela dos botões: %v", err)
-			}
-			ovClickHwnd = hc
+			go ovMouseWatch()
 			close(ready)
 			var m ovMsg
 			for {
@@ -213,39 +199,56 @@ func ovShow(gw ovGameWin, img *image.RGBA, hits []ovHit) {
 	if !ovStart() {
 		return
 	}
-	ovRun(func() {
-		ovPaint(ovHwnd, gw, img)
-		if ovClickHwnd == 0 {
-			return
-		}
-		if len(hits) == 0 {
-			pOvShowWindow.Call(ovClickHwnd, 0)
-			return
-		}
-		// quase invisível (alfa 1), mas o Windows conta como "tem algo aqui" e entrega o clique
-		mask := image.NewRGBA(img.Bounds())
-		for _, h := range hits {
-			r := h.R.Intersect(mask.Bounds())
-			for y := r.Min.Y; y < r.Max.Y; y++ {
-				for x := r.Min.X; x < r.Max.X; x++ {
-					mask.Pix[mask.PixOffset(x, y)+3] = 1
-				}
-			}
-		}
-		ovPaint(ovClickHwnd, gw, mask)
-	})
+	ovMouseMu.Lock()
+	ovMouseGW, ovMouseOn = gw, len(hits) > 0
+	ovMouseMu.Unlock()
+	ovRun(func() { ovPaint(ovHwnd, gw, img) })
 }
 
 func ovHide() {
+	ovMouseMu.Lock()
+	ovMouseOn = false
+	ovMouseMu.Unlock()
 	if ovHwnd == 0 {
 		return
 	}
-	ovRun(func() {
-		pOvShowWindow.Call(ovHwnd, 0) // SW_HIDE
-		if ovClickHwnd != 0 {
-			pOvShowWindow.Call(ovClickHwnd, 0)
+	ovRun(func() { pOvShowWindow.Call(ovHwnd, 0) }) // SW_HIDE
+}
+
+// O jogo segura o mouse enquanto está em foco, então a janela do overlay não recebe clique.
+// Em vez disso, olha o botão esquerdo: se apertou em cima de um botão do overlay, age.
+// (o clique também chega ao jogo, mas ali no canto o botão esquerdo não faz nada)
+var (
+	ovMouseMu sync.Mutex
+	ovMouseGW ovGameWin
+	ovMouseOn bool
+
+	pOvGetAsyncKeyState = ovU32.NewProc("GetAsyncKeyState")
+	pOvGetCursorPos     = ovU32.NewProc("GetCursorPos")
+)
+
+func ovMouseWatch() {
+	down := false
+	for {
+		time.Sleep(25 * time.Millisecond)
+		ovMouseMu.Lock()
+		on, gw := ovMouseOn, ovMouseGW
+		ovMouseMu.Unlock()
+		if !on {
+			down = false
+			continue
 		}
-	})
+		st, _, _ := pOvGetAsyncKeyState.Call(0x01) // VK_LBUTTON
+		now := st&0x8000 != 0
+		if now && !down {
+			var pt ovPoint
+			pOvGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
+			if g, ok := ovGameWindow(); ok && g.Front {
+				overlay.click(int(pt.X)-gw.X, int(pt.Y)-gw.Y)
+			}
+		}
+		down = now
+	}
 }
 
 func ovPaint(hwnd uintptr, gw ovGameWin, img *image.RGBA) {
