@@ -675,6 +675,19 @@ a.lnk{color:var(--gold);cursor:pointer;text-decoration:underline}
 .mback{margin:0 0 10px}
 /* aba Celular */
 .cel-grid{display:grid;grid-template-columns:minmax(300px,1fr) minmax(300px,1fr);gap:16px;align-items:start}
+.scout-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:1050px){ .scout-cols{grid-template-columns:1fr} }
+.scout-h{font-weight:700;margin:0 0 6px}
+.scout-row{border-top:1px solid var(--line,rgba(255,255,255,.08));padding:7px 0 7px 10px;position:relative}
+.scout-row .g{position:absolute;left:0;top:8px;bottom:8px;width:4px;border-radius:2px}
+.scout-row .l1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.scout-row .l2{font-size:12.5px;opacity:.85;margin-top:2px}
+.scout-row .bd{display:inline-block;font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:5px;margin:4px 5px 0 0}
+.scout-row .me{color:#d4a73a}
+.scout-row .muted{opacity:.6;font-size:12.5px}
+.scout-row{display:flex;gap:10px;align-items:flex-start}
+.scout-row .ic{width:46px;height:46px;border-radius:7px;flex:none;background:rgba(127,127,127,.18);object-fit:cover}
+.scout-row .tx{flex:1;min-width:0}
 @media (max-width:1050px){ .cel-grid{grid-template-columns:1fr} }
 .cel-card{padding:18px 20px}
 .cel-card h3{font-family:Cinzel,Georgia,serif;font-size:16px;color:var(--gold2);margin:0 0 12px;display:flex;align-items:center;gap:8px}
@@ -3554,13 +3567,48 @@ async function syncRemoteCiencia(){
   try{ await window.remoteSetCiencia(JSON.stringify({key:ck, champ, nome:c.nome, payload})); }catch(e){}
 }
 function celChip(key,i,list){ const c=CHAMP_BY_KEY[key]; return `<span class="cel-chip">${iconDiv(c?c.name:"?")}<i>${i+1}</i>${esc(c?c.name:"#"+key)}<b data-celrm="${list}:${i}" title="Tirar">✕</b></span>`; }
+const SCOUT_GC=["#c084fc","#2dd4bf","#fb923c","#f472b6"];
+function scoutBadgeCol(k){ if(k==="good") return "#c8aa6e"; if(k==="bad") return "#eb6e6e"; if(k==="info") return "#64bef0"; if(/^group/.test(k)) return SCOUT_GC[(+k.slice(5)-1)%4]; return "#a09b8c"; }
+function scoutWr(w){ return w<0?"":w>=53?"#6fcf73":w<=47?"#eb6e6e":""; }
+async function celScout(){
+  const box=$("#celScout"); if(!box || !window.overlayScout) return;
+  let r; try{ r=await window.overlayScout(); }catch(e){ return; }
+  const ps=(r&&r.players)||[];
+  if(!ps.length){ box.innerHTML=""; return; }
+  const row=p=>{
+    const rank=p.rank? p.rank+((p.rank!=="Sem elo")?` · ${p.lp} PDL`:"")+(p.flex?" (flex)":"") : "…";
+    const bds=(p.badges||[]).map(b=>{ const c=scoutBadgeCol(b.kind); return `<span class="bd" style="color:${c};background:${c}22">${esc(b.text)}</span>`; }).join("");
+    const l2=!p.ready? "buscando estatísticas…" :
+      (p.seasonWR>=0? `Temporada <b style="color:${scoutWr(p.seasonWR)}">${p.seasonWR}%</b> (${p.seasonN})` : "Sem ranqueada")
+      +(p.recentN? ` · Últimas ${p.recentN}: <b style="color:${scoutWr(Math.round(p.recentW*100/p.recentN))}">${p.recentW}V ${p.recentN-p.recentW}D</b> · KDA ${esc(p.kda)}`:"")
+      +(p.champN? ` · com ele: ${p.champN} jogo${p.champN>1?"s":""}, ${Math.round(p.champW*100/p.champN)}%`:"");
+    const ic=p.champ? `<img class="ic" src="${iconUrl(p.champ)}" alt="" onerror="this.style.visibility='hidden'">` : `<span class="ic"></span>`;
+    return `<div class="scout-row">${p.group?`<span class="g" style="background:${SCOUT_GC[(p.group-1)%4]}"></span>`:""}${ic}<div class="tx">
+      <div class="l1"><span><b class="${p.me?"me":""}">${esc(p.name||p.champ||"…")}</b> <span class="muted">${esc([p.name?p.champ:"",p.pos].filter(Boolean).join(" · ")||"Escolhendo…")}</span></span><b>${esc(rank)}</b></div>
+      <div class="l2">${l2}</div>${bds?`<div>${bds}</div>`:""}</div></div>`;
+  };
+  const mine=ps.filter(p=>p.ally), them=ps.filter(p=>!p.ally);
+  box.innerHTML=`<div class="card cel-card" style="margin-bottom:16px"><h3>⚔️ Partida atual</h3>
+    <div class="scout-cols"><div><p class="scout-h" style="color:#64bef0">Seu time</p>${mine.map(row).join("")}</div>
+    <div><p class="scout-h" style="color:#eb6e6e">Inimigos</p>${them.length? them.map(row).join("") : `<p class="note">Aparecem quando a partida carregar.</p>`}</div></div></div>`;
+}
+let SCOUT_SEEN="";
+setInterval(async()=>{ // na seleção de campeões, avisa uma vez que o time está na aba Celular
+  if(!window.overlayScout) return;
+  let r; try{ r=await window.overlayScout(); }catch(e){ return; }
+  const ph=r&&r.phase||"";
+  if(ph!=="ChampSelect"){ if(ph!=="InProgress"&&ph!=="GameStart") SCOUT_SEEN=""; return; }
+  if(SCOUT_SEEN || !(r.players||[]).length) return;
+  SCOUT_SEEN="1";
+  if(!$("#v-celular").classList.contains("on")) toast("⚔️ Seu time já está na aba Celular, em Partida atual", 6000);
+}, 3000);
 async function renderCelular(){
   if(!window.remoteInfo) return;
-  clearInterval(CEL.t); CEL.t=setInterval(()=>{ if($("#v-celular").classList.contains("on")) celRefresh(); else clearInterval(CEL.t); }, 1500);
+  clearInterval(CEL.t); CEL.t=setInterval(()=>{ if($("#v-celular").classList.contains("on")){ celRefresh(); celScout(); } else clearInterval(CEL.t); }, 1500);
   let inf; try{ inf=await window.remoteInfo(); }catch(e){ $("#celBox").innerHTML=`<div class="empty">Não deu pra abrir: ${esc(e.message||e)}</div>`; return; }
   CEL.inf=inf; const a=inf.view.auto||{};
   let ov={on:true,loading:true,metrics:true,items:true,skills:true}; try{ if(window.overlayGet) ov=await window.overlayGet(); }catch(e){}
-  $("#celBox").innerHTML=`<div class="cel-grid">
+  $("#celBox").innerHTML=`<div id="celScout"></div><div class="cel-grid">
     <div>
       <div class="card cel-card"><h3>📱 Controle pelo celular</h3>
         <label class="opt"><input type="checkbox" id="celOn" ${inf.enabled?"checked":""}><span class="sw"></span><span>${inf.enabled?"Ligado":"Desligado"}<small id="celSt"></small></span></label>
@@ -3594,7 +3642,7 @@ async function renderCelular(){
     <div class="card cel-card" style="margin-top:16px"><h3>🎮 Overlay no jogo</h3>
       <p class="note" style="margin:0 0 8px">Aparece por cima da partida com o LoL no modo Sem bordas.</p>
       <label class="opt"><input type="checkbox" data-ovk="on" ${ov.on?"checked":""}><span class="sw"></span><span>${ov.on?"Ligado":"Desligado"}<small>Liga e desliga tudo de uma vez</small></span></label>
-      <label class="opt"><input type="checkbox" data-ovk="loading" ${ov.loading?"checked":""}><span class="sw"></span><span>Tela de carregamento<small>Elo, vitórias e um selo de cada jogador</small></span></label>
+      <label class="opt"><input type="checkbox" data-ovk="loading" ${ov.loading?"checked":""}><span class="sw"></span><span>Análise da partida<small>Os 10 jogadores: elo, últimas partidas, KDA, duo e selos</small></span></label>
       <label class="opt"><input type="checkbox" data-ovk="metrics" ${ov.metrics?"checked":""}><span class="sw"></span><span>Desempenho<small>Farm, ouro, visão e participação, com a sua média</small></span></label>
       <label class="opt"><input type="checkbox" data-ovk="items" ${ov.items?"checked":""}><span class="sw"></span><span>Valor em itens<small>Diferença por rota e do time</small></span></label>
       <label class="opt"><input type="checkbox" data-ovk="skills" ${ov.skills?"checked":""}><span class="sw"></span><span>Ordem de habilidades<small>Qual evoluir quando sobra ponto</small></span></label>
@@ -3604,6 +3652,7 @@ async function renderCelular(){
   </div>`;
   if($("#ovReset")) $("#ovReset").onclick=async()=>{ try{ await window.overlaySet(JSON.stringify({...ov,pos:{}})); toast("Painéis de volta ao lugar"); }catch(err){ toast("Não deu: "+(err.message||err), 6000); } renderCelular(); };
   document.querySelectorAll("[data-ovk]").forEach(el=>el.onchange=async()=>{ const c={...ov,[el.dataset.ovk]:el.checked}; try{ await window.overlaySet(JSON.stringify(c)); }catch(err){ toast("Não deu: "+(err.message||err), 6000); } renderCelular(); });
+  celScout();
   $("#celOn").onchange=async e=>{ e.target.disabled=true; try{ await window.remoteEnable(e.target.checked?"1":"0"); }catch(err){ toast("Não deu pra ligar: "+(err.message||err), 6000); } renderCelular(); };
   $("#ntOn").onchange=async e=>{ e.target.disabled=true; try{ await window.remoteNtfy(JSON.stringify({on:e.target.checked})); }catch(err){ toast("Não deu: "+(err.message||err), 6000); } renderCelular(); };
   if($("#ntTest")) $("#ntTest").onclick=async e=>{ e.target.disabled=true; try{ await window.remoteNtfyTest(); toast("📨 Aviso enviado: confira o celular"); }catch(err){ toast("Não deu: "+(err.message||err), 7000); } e.target.disabled=false; };
@@ -3840,6 +3889,12 @@ $("#admSave").onclick=async()=>{
 /* ============ NOVIDADES ============ */
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
+  { id:"2026-12-17", date:"17 de dezembro", items:[
+    ["⚔️","<b>Análise da partida</b>: um painel com os dois times lado a lado, como na Blitz, com a foto do campeão e o nick. Pra cada jogador: elo e PDL, temporada, últimas 15 partidas com KDA, desempenho com o campeão e selos (Main, Testando, sequências, conta nova)."],
+    ["👥","<b>Duo e trio</b>: mostra quem joga junto, no seu time (pelo seu lobby) e no inimigo (pelas partidas em comum), com uma barra da mesma cor."],
+    ["⏱️","<b>Mais rápido</b>: o seu time é buscado já na seleção de campeões e aparece na aba Celular, em Partida atual. O time inimigo entra quando a partida carrega."],
+    ["🪟","O painel aparece na tela de carregamento com a arte de cada campeão e o nick; na partida ele vira a aba <b>Partida</b>, que abre com um clique. Dá pra arrastar e minimizar."],
+  ]},
   { id:"2026-12-16d", date:"16 de dezembro", items:[
     ["✋","<b>Painéis do overlay móveis</b>: na partida, segure o título de um painel (ou a aba minimizada, ou o aviso de habilidade) e arraste pra onde quiser. O app lembra o lugar; pra voltar ao padrão, use o botão na aba Celular."],
   ]},

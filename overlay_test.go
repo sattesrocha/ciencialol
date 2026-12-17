@@ -3,10 +3,10 @@ package main
 import (
 	"encoding/json"
 	"image"
-	"strings"
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -85,23 +85,29 @@ func TestOverlayNextSkill(t *testing.T) {
 	}
 }
 
-func TestOverlaySlots(t *testing.T) {
-	s := ovSlot{ChampID: 86, Ready: true}
-	games := []lcuGameStats{{Champ: 86, Win: false}, {Champ: 86, Win: false}, {Champ: 1, Win: false}, {Champ: 86, Win: true}}
-	fillSlotHistory(&s, games)
-	if s.Streak != -3 || s.OnChamp != 3 || s.Games != 4 {
-		t.Fatalf("%+v", s)
+func TestOverlayScoutStats(t *testing.T) {
+	g := func(id int64, champ int, win bool, k, d, a int) lcuGameStats {
+		return lcuGameStats{GameID: id, Champ: champ, Win: win, K: k, D: d, A: a, Duration: 1800}
 	}
-	if b, k := slotBadge(s); b != "3 derrotas seguidas" || k != "bad" {
-		t.Fatal(b, k)
+	p := &ovPlayer{ChampID: 86, Ready: true, Level: 30, hist: []lcuGameStats{
+		g(9, 86, false, 2, 6, 3), g(8, 86, false, 4, 5, 1), g(7, 1, false, 1, 3, 2), g(6, 86, true, 10, 2, 4),
+		g(5, 86, true, 7, 1, 9), g(4, 2, true, 3, 3, 3), g(3, 86, true, 5, 5, 5), g(2, 3, false, 0, 4, 0),
+		{GameID: 1, Champ: 86, Duration: 200}, // refeita: ignora
+	}}
+	p.derive()
+	if p.RecentN != 8 || p.RecentW != 4 || p.ChampN != 5 || p.ChampW != 3 || p.Streak != -3 {
+		t.Fatalf("%+v", p)
 	}
-	s = ovSlot{Ready: true, Games: 20, OnChamp: 9, Streak: 1}
-	if b, _ := slotBadge(s); b != "Main" {
-		t.Fatal(b)
+	if p.KDA != "4,0/3,6/3,4" {
+		t.Fatal(p.KDA)
 	}
-	s = ovSlot{Ready: true, Games: 20, OnChamp: 0, Streak: -1}
-	if b, _ := slotBadge(s); b != "Testando" {
-		t.Fatal(b)
+	p.makeBadges()
+	var got []string
+	for _, b := range p.Badges {
+		got = append(got, b.Text)
+	}
+	if strings.Join(got, ",") != "3 derrotas seguidas,Main,Conta nova" {
+		t.Fatal(got)
 	}
 	if rankName("GOLD", "II") != "Ouro II" || rankName("MASTER", "I") != "Mestre" || rankName("", "") != "Sem elo" {
 		t.Fatal(rankName("GOLD", "II"))
@@ -111,21 +117,79 @@ func TestOverlaySlots(t *testing.T) {
 	}
 }
 
-func demoSlots() []ovSlot {
-	mk := func(team int, champ, rank string, wr, games, on, streak int, me, ally bool) ovSlot {
-		return ovSlot{Team: team, Champ: champ, Rank: rank, WR: wr, Games: games, OnChamp: on, Streak: streak, Me: me, Ally: ally, Ready: true}
+func TestOverlayScoutGroups(t *testing.T) {
+	h := func(ids ...int64) []lcuGameStats {
+		var out []lcuGameStats
+		for _, id := range ids {
+			out = append(out, lcuGameStats{GameID: id, Duration: 1800})
+		}
+		return out
 	}
-	return []ovSlot{
-		mk(100, "Garen", "Ouro II", 54, 20, 5, 1, true, true),
-		mk(100, "Lee Sin", "Prata I", 48, 20, 2, -1, false, true),
-		mk(100, "Ahri", "Ouro IV", 61, 20, 11, 2, false, true),
-		mk(100, "Jinx", "Platina IV", 50, 20, 0, 1, false, true),
-		mk(100, "Thresh", "Sem elo", -1, 0, 0, 0, false, true),
-		mk(200, "Darius", "Ouro I", 58, 20, 12, 1, false, false),
-		mk(200, "Vi", "Prata II", 47, 20, 3, -1, false, false),
-		mk(200, "Zed", "Platina III", 55, 20, 4, 4, false, false),
-		mk(200, "Ezreal", "Esmeralda IV", 51, 20, 6, 1, false, false),
-		{Team: 200, Champ: "Nautilus", WR: -1},
+	list := []*ovPlayer{
+		{Puuid: "eu", Ally: true, Me: true, hist: h(1, 2, 3)},
+		{Puuid: "duo", Ally: true, hist: h(50, 51)},     // do meu lobby, sem partidas em comum
+		{Puuid: "a3", Ally: true, hist: h(1, 99)},       // só 1 em comum: sozinho
+		{Puuid: "e1", Ally: false, hist: h(70, 71, 72)}, // inimigos que jogam juntos
+		{Puuid: "e2", Ally: false, hist: h(70, 72, 80)},
+		{Puuid: "e3", Ally: false, hist: h(70, 71, 81)},
+		{Puuid: "e4", Ally: false, hist: h(1, 2, 3)}, // mesmas partidas que eu, mas é do outro time
+	}
+	assignGroups(list, map[string]bool{"eu": true, "duo": true})
+	if list[0].Group == 0 || list[0].Group != list[1].Group || list[0].GroupSize != 2 {
+		t.Fatalf("duo do lobby: %+v %+v", list[0], list[1])
+	}
+	if list[2].Group != 0 || list[6].Group != 0 {
+		t.Fatal("agrupou errado")
+	}
+	if list[3].Group == 0 || list[3].Group != list[4].Group || list[4].Group != list[5].Group || list[3].GroupSize != 3 {
+		t.Fatalf("trio inimigo: %+v", list[3:6])
+	}
+	list[0].Ready = true
+	list[0].makeBadges()
+	if len(list[0].Badges) == 0 || list[0].Badges[0].Text != "Duo" {
+		t.Fatal(list[0].Badges)
+	}
+}
+
+func fakeIcon(r, g, b uint8) image.Image {
+	im := image.NewRGBA(image.Rect(0, 0, 120, 120))
+	for y := 0; y < 120; y++ {
+		for x := 0; x < 120; x++ {
+			k := uint8((x + y) / 3)
+			im.Pix[im.PixOffset(x, y)+0], im.Pix[im.PixOffset(x, y)+1], im.Pix[im.PixOffset(x, y)+2], im.Pix[im.PixOffset(x, y)+3] = r/2+k/2, g/2+k/3, b/2+k/4, 255
+		}
+	}
+	return im
+}
+
+func demoPlayers() []ovPlayer {
+	ps := demoPlayers0()
+	cols := [][3]uint8{{180, 60, 60}, {60, 120, 200}, {200, 120, 180}, {80, 180, 200}, {60, 160, 90}, {150, 40, 40}, {230, 120, 160}, {70, 70, 90}, {220, 180, 80}, {40, 110, 140}}
+	for i := range ps {
+		ps[i].icon = fakeIcon(cols[i][0], cols[i][1], cols[i][2])
+		ps[i].tile = fakeIcon(cols[i][0], cols[i][1], cols[i][2])
+		ps[i].KDARatio = 2.1 + float64(i)/3
+	}
+	ps[4].icon = nil // ainda carregando
+	return ps
+}
+
+func demoPlayers0() []ovPlayer {
+	mk := func(ally bool, champ, name, pos, rank string, lp, swr, sn, rn, rw int, kda string, cn, cw int, ck float64, streak, group, gsize int, me bool, badges ...ovBadge) ovPlayer {
+		return ovPlayer{Ally: ally, Me: me, Champ: champ, Name: name, Pos: pos, Rank: rank, LP: lp, SeasonWR: swr, SeasonN: sn, RecentN: rn, RecentW: rw,
+			KDA: kda, ChampN: cn, ChampW: cw, ChampKDA: ck, Streak: streak, Group: group, GroupSize: gsize, Ready: true, Badges: badges}
+	}
+	return []ovPlayer{
+		mk(true, "Garen", "Jogador1", "Topo", "Ouro II", 45, 54, 120, 15, 9, "6,1/4,2/8,0", 4, 3, 4.2, 2, 1, 2, true, ovBadge{"Duo", "group1"}),
+		mk(true, "Lee Sin", "Jogador2", "Selva", "Prata I", 12, 48, 88, 15, 6, "5,0/5,9/7,1", 0, 0, 0, -1, 1, 2, false, ovBadge{"Duo", "group1"}, ovBadge{"Testando", "info"}),
+		mk(true, "Ahri", "Jogador3", "Meio", "Ouro IV", 70, 61, 210, 15, 10, "8,3/3,1/6,6", 9, 7, 5.1, 4, 0, 0, false, ovBadge{"4 vitórias seguidas", "good"}, ovBadge{"Main", "good"}),
+		mk(true, "Jinx", "Jogador4", "Atirador", "Platina IV", 0, 50, 34, 15, 7, "7,7/5,0/6,2", 2, 1, 2.8, 1, 0, 0, false),
+		{Ally: true, Champ: "Thresh", Name: "Jogador5", Pos: "Suporte"},
+		mk(false, "Darius", "Rival1", "", "Ouro I", 88, 58, 302, 15, 11, "7,9/4,4/5,0", 12, 9, 3.9, 5, 1, 3, false, ovBadge{"Trio", "group2"}, ovBadge{"5 vitórias seguidas", "good"}, ovBadge{"Main", "good"}),
+		mk(false, "Vi", "Rival2", "", "Prata II", 33, 47, 61, 15, 5, "4,4/6,0/8,8", 3, 1, 2.1, -3, 1, 3, false, ovBadge{"Trio", "group2"}, ovBadge{"3 derrotas seguidas", "bad"}),
+		mk(false, "Zed", "Rival3", "", "Platina III", 21, 55, 140, 15, 8, "9,0/5,5/4,1", 6, 4, 3.4, 1, 1, 3, false, ovBadge{"Trio", "group2"}),
+		mk(false, "Ezreal", "Rival4", "", "Sem elo", 0, -1, 0, 15, 7, "6,0/5,0/7,0", 1, 0, 1.5, -1, 0, 0, false, ovBadge{"Conta nova", "info"}),
+		mk(false, "Nautilus", "Rival5", "", "Esmeralda IV", 5, 51, 77, 15, 8, "1,9/5,8/14,0", 5, 3, 2.9, 2, 0, 0, false),
 	}
 }
 
@@ -135,7 +199,8 @@ func TestOverlayRender(t *testing.T) {
 	m, _ := calcMetrics(d, testPrices, ovAvg{CS: 6.5, Gold: 410, Vis: 0.45, From: "com o campeão"})
 	lanes, team, _ := calcItemDiff(d, testPrices)
 	frames := map[string]ovFrame{
-		"carregamento": {W: 1920, H: 1080, Slots: demoSlots()},
+		"carregamento": {W: 1920, H: 1080, Players: demoPlayers(), Loading: true, ScoutOpen: true},
+		"partida-aba":  {W: 1920, H: 1080, Players: demoPlayers(), Metrics: &m, Lanes: lanes, TeamDiff: team, HasItems: true},
 		"partida":      {W: 1920, H: 1080, Metrics: &m, Lanes: lanes, TeamDiff: team, HasItems: true, Skill: "Q", Level: 7},
 		"partida-720p": {W: 1280, H: 720, Metrics: &m, Lanes: lanes, TeamDiff: team, HasItems: true, Skill: "R", Level: 6},
 	}
@@ -160,7 +225,7 @@ func TestOverlayRender(t *testing.T) {
 			fh.Close()
 		}
 	}
-	if (ovFrame{W: 1920, H: 1080, Slots: demoSlots()}).sig() == (ovFrame{W: 1920, H: 1080}).sig() {
+	if (ovFrame{W: 1920, H: 1080, Players: demoPlayers()}).sig() == (ovFrame{W: 1920, H: 1080}).sig() {
 		t.Fatal("assinatura não muda")
 	}
 }

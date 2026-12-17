@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 
+	xdraw "golang.org/x/image/draw"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/gofont/gomedium"
 	"golang.org/x/image/font/gofont/goregular"
@@ -102,7 +103,10 @@ func (c *ovCanvas) tab(f ovFrame, name string, xLeft, xRight, y int, title strin
 	w := pad + c.textW(title, 13.5, true) + pad + b + c.px(6)
 	h := b + 2*c.px(6)
 	x := xLeft
-	if xLeft < 0 {
+	switch {
+	case xLeft == -2: // centralizada
+		x = f.W/2 - w/2
+	case xLeft < 0:
 		x = xRight - w
 	}
 	x, y = c.place(f, name, x, y, w, h)
@@ -235,8 +239,14 @@ func renderOverlayHits(f ovFrame) (*image.RGBA, []ovHit, map[string]image.Rectan
 		return nil, nil, nil
 	}
 	c := &ovCanvas{img: image.NewRGBA(image.Rect(0, 0, f.W, f.H)), s: float64(f.H) / 1080, panels: map[string]image.Rectangle{}}
-	if len(f.Slots) > 0 {
-		c.drawLoading(f)
+	if f.Loading {
+		if len(f.Players) > 0 {
+			if f.ScoutOpen {
+				c.drawScout(f)
+			} else {
+				c.tab(f, "scout", -2, 0, int(0.06*float64(f.H)), "Partida")
+			}
+		}
 		return c.img, c.hits, c.panels
 	}
 	top := int(0.065 * float64(f.H))
@@ -257,84 +267,339 @@ func renderOverlayHits(f ovFrame) (*image.RGBA, []ovHit, map[string]image.Rectan
 	if f.Skill != "" {
 		c.drawSkill(f)
 	}
+	if len(f.Players) > 0 {
+		if f.ScoutOpen {
+			c.drawScout(f)
+		} else {
+			c.tab(f, "scout", -2, 0, int(0.065*float64(f.H)), "Partida")
+		}
+	}
 	return c.img, c.hits, c.panels
 }
 
-// Tela de carregamento: o LoL mostra o time azul (100) em cima e o vermelho (200) embaixo, 5 cards
-// centralizados em cada fileira. As etiquetas ficam na faixa entre as duas fileiras: as de cima
-// encostadas embaixo dos cards de cima, as de baixo encostadas em cima dos cards de baixo.
-const (
-	ldPitch = 0.2315 // distância entre os centros dos cards (× altura)
-	ldTagW  = 0.205
-	ldTagH  = 0.056
-	ldTopY  = 0.442 // topo das etiquetas da fileira de cima
-	ldBotY  = 0.502 // topo das etiquetas da fileira de baixo
+var (
+	iconMu    sync.Mutex
+	iconCache = map[string]*image.RGBA{} // ícone já reduzido, por imagem e tamanho
 )
 
-func (c *ovCanvas) drawLoading(f ovFrame) {
-	H := float64(f.H)
-	rows := map[int][]ovSlot{}
-	for _, s := range f.Slots {
-		rows[s.Team] = append(rows[s.Team], s)
+// ícone do campeão reduzido com boa qualidade e cantos arredondados
+func scaledIcon(src image.Image, size int) *image.RGBA {
+	key := fmt.Sprintf("%p/%d", src, size)
+	iconMu.Lock()
+	defer iconMu.Unlock()
+	if im, ok := iconCache[key]; ok {
+		return im
 	}
-	for ri, team := range []int{100, 200} {
-		list := rows[team]
-		n := len(list)
-		y := int(ldTopY * H)
-		if ri == 1 {
-			y = int(ldBotY * H)
+	dst := image.NewRGBA(image.Rect(0, 0, size, size))
+	xdraw.CatmullRom.Scale(dst, dst.Bounds(), src, src.Bounds(), xdraw.Src, nil)
+	if len(iconCache) > 200 {
+		iconCache = map[string]*image.RGBA{}
+	}
+	iconCache[key] = dst
+	return dst
+}
+
+func (c *ovCanvas) icon(src image.Image, x, y, size int, edge color.NRGBA) {
+	if src == nil {
+		bg := color.NRGBA{30, 35, 40, 255}
+		c.box(x, y, size, size, 5*c.s, math.Max(1, c.s), bg, edge)
+		return
+	}
+	c.picture(src, x, y, size, size, 5*c.s, edge, 1.5*c.s, 0)
+}
+
+// imagem recortada pra cobrir w×h (sem distorcer), cantos arredondados, borda opcional e, se fade>0,
+// escurecendo nos últimos "fade" pixels de baixo (pro texto por cima ficar legível)
+func (c *ovCanvas) picture(src image.Image, x, y, w, h int, r float64, edge color.NRGBA, bw float64, fade int) {
+	sb := src.Bounds()
+	// recorte central com a proporção do destino (puxado pra cima: o rosto costuma ficar no alto)
+	sw, sh := sb.Dx(), sb.Dy()
+	cw, ch := sw, sw*h/w
+	if ch > sh {
+		ch, cw = sh, sh*w/h
+	}
+	ox := sb.Min.X + (sw-cw)/2
+	oy := sb.Min.Y + (sh-ch)/4
+	crop := image.Rect(ox, oy, ox+cw, oy+ch)
+	key := fmt.Sprintf("%p/%dx%d", src, w, h)
+	iconMu.Lock()
+	im, ok := iconCache[key]
+	if !ok {
+		im = image.NewRGBA(image.Rect(0, 0, w, h))
+		xdraw.CatmullRom.Scale(im, im.Bounds(), src, crop, xdraw.Src, nil)
+		if len(iconCache) > 200 {
+			iconCache = map[string]*image.RGBA{}
 		}
-		w, h := int(ldTagW*H), int(ldTagH*H)
-		for i, s := range list {
-			cx := float64(f.W)/2 + (float64(i)-float64(n-1)/2)*ldPitch*H
-			x := int(cx) - w/2
-			edge := ovEnemE
-			if s.Ally {
-				edge = ovAllyE
+		iconCache[key] = im
+	}
+	iconMu.Unlock()
+	b := c.img.Bounds()
+	hx, hy := float64(w)/2, float64(h)/2
+	for py := 0; py < h; py++ {
+		dark := 0.0
+		if fade > 0 && py > h-fade {
+			dark = float64(py-(h-fade)) / float64(fade)
+			dark = dark * dark * 0.92
+		}
+		for px := 0; px < w; px++ {
+			X, Y := x+px, y+py
+			if X < b.Min.X || Y < b.Min.Y || X >= b.Max.X || Y >= b.Max.Y {
+				continue
 			}
-			if s.Me {
-				edge = ovGold
+			qx := math.Abs(float64(px)+0.5-hx) - (hx - r)
+			qy := math.Abs(float64(py)+0.5-hy) - (hy - r)
+			d := math.Hypot(math.Max(qx, 0), math.Max(qy, 0)) + math.Min(math.Max(qx, qy), 0) - r
+			cov := clamp01(0.5 - d)
+			if cov <= 0 {
+				continue
 			}
-			c.box(x, y, w, h, 5*c.s, math.Max(1, 1.5*c.s), ovBg, edge)
-			pad := c.px(9)
-			rank := s.Rank
-			if !s.Ready {
-				rank = "…"
-			} else if rank == "" {
-				rank = "Sem elo"
+			i := im.PixOffset(px, py)
+			a := im.Pix[i+3]
+			if a == 0 {
+				continue
 			}
-			c.text(x+pad, y+c.px(22), rank, 15, ovTitle, true)
-			if s.WR >= 0 {
-				col := ovDim
-				if s.WR >= 53 {
-					col = ovGreen
-				} else if s.WR <= 47 {
-					col = ovRed
-				}
-				c.textRight(x+w-pad, y+c.px(22), fmt.Sprintf("%d%%", s.WR), 15, col, true)
+			col := color.NRGBA{uint8(int(im.Pix[i]) * 255 / int(a)), uint8(int(im.Pix[i+1]) * 255 / int(a)), uint8(int(im.Pix[i+2]) * 255 / int(a)), a}
+			if dark > 0 {
+				col = lerpC(col, color.NRGBA{ovBg.R, ovBg.G, ovBg.B, 255}, dark)
 			}
-			txt, kind := slotBadge(s)
-			yy := y + c.px(30)
-			switch kind {
-			case "good":
-				if s.Ally || s.Me {
-					c.pill(x+pad, yy, txt, 12, ovGold, 0)
-				} else {
-					c.pill(x+pad, yy, txt, 12, ovRed, 0)
-				}
-			case "bad":
-				if s.Ally || s.Me {
-					c.pill(x+pad, yy, txt, 12, ovRed, 0)
-				} else {
-					c.pill(x+pad, yy, txt, 12, ovGreen, 0)
-				}
-			case "info":
-				c.pill(x+pad, yy, txt, 12, ovBlue, 0)
-			default:
-				if txt != "" {
-					c.text(x+pad, yy+c.px(14), txt, 12.5, ovDim, false)
+			if bw > 0 {
+				if t := clamp01(d + bw + 0.5); t > 0 {
+					col = lerpC(col, edge, t)
 				}
 			}
+			blendPx(c.img, X, Y, col, cov)
+		}
+	}
+}
+
+var ovGroupCol = []color.NRGBA{{192, 132, 252, 255}, {45, 212, 191, 255}, {251, 146, 60, 255}, {244, 114, 182, 255}}
+
+func badgeCol(kind string) color.NRGBA {
+	switch kind {
+	case "good":
+		return ovGold
+	case "bad":
+		return ovRed
+	case "info":
+		return ovBlue
+	}
+	if strings.HasPrefix(kind, "group") {
+		i := int(kind[len(kind)-1]-'1') % len(ovGroupCol)
+		return ovGroupCol[i]
+	}
+	return ovDim
+}
+
+func wrCol(wr int) color.NRGBA {
+	switch {
+	case wr < 0:
+		return ovDim
+	case wr >= 53:
+		return ovGreen
+	case wr <= 47:
+		return ovRed
+	}
+	return ovBody
+}
+
+// corta o texto até caber na largura
+func (c *ovCanvas) fit(str string, size float64, bold bool, w int) string {
+	if c.textW(str, size, bold) <= w {
+		return str
+	}
+	r := []rune(str)
+	for len(r) > 1 && c.textW(string(r)+"…", size, bold) > w {
+		r = r[:len(r)-1]
+	}
+	return string(r) + "…"
+}
+
+func (c *ovCanvas) pillW(str string, size float64) int { return c.textW(str, size, true) + 2*c.px(7) }
+
+func (c *ovCanvas) textCenter(cx, y int, str string, size float64, col color.NRGBA, bold bool) {
+	c.text(cx-c.textW(str, size, bold)/2, y, str, size, col, bold)
+}
+
+// Painel da partida no estilo da Blitz: um card vertical por jogador (arte do campeão, nick,
+// elo, etiquetas e estatísticas), seu time numa fileira e os inimigos na outra.
+const (
+	scCardW = 186
+	scCardH = 340
+	scImgH  = 150
+	scGap   = 10
+)
+
+func (c *ovCanvas) drawScout(f ovFrame) {
+	var mine, them []ovPlayer
+	for _, p := range f.Players {
+		if p.Ally {
+			mine = append(mine, p)
+		} else {
+			them = append(them, p)
+		}
+	}
+	cols := max(len(mine), len(them), 5)
+	pad := c.px(12)
+	cw, ch, gap := c.px(scCardW), c.px(scCardH), c.px(scGap)
+	label := c.px(30)
+	w := 2*pad + cols*cw + (cols-1)*gap
+	rowsH := label + ch
+	h := c.px(8) + rowsH
+	if len(them) > 0 {
+		h += c.px(8) + rowsH
+	} else {
+		h += c.px(8) + label + c.px(10)
+	}
+	h += pad
+	x, y := f.W/2-w/2, int(0.06*float64(f.H))
+	x, y = c.place(f, "scout", x, y, w, h)
+	c.box(x, y, w, h, 8*c.s, math.Max(1, c.s), color.NRGBA{1, 10, 19, 232}, ovEdge)
+	defer func() { c.hits = append(c.hits, ovHit{image.Rect(x, y, x+w, y+label+c.px(8)), "drag:scout"}) }()
+	bs := c.px(22)
+	c.button(x+w-pad-bs, y+c.px(9), bs, "–", "min:scout")
+	yy := y + c.px(8)
+	c.text(x+pad, yy+c.px(19), "Seu time", 15, ovBlue, true)
+	for i, p := range mine {
+		c.drawScoutCard(x+pad+i*(cw+gap), yy+label, cw, ch, p)
+	}
+	yy += rowsH + c.px(8)
+	if len(them) == 0 {
+		c.text(x+pad, yy+c.px(19), "Inimigos", 15, ovRed, true)
+		c.text(x+pad+c.px(84), yy+c.px(19), "aparecem quando a partida carregar", 13, ovDim, false)
+		return
+	}
+	c.text(x+pad, yy+c.px(19), "Inimigos", 15, ovRed, true)
+	for i, p := range them {
+		c.drawScoutCard(x+pad+i*(cw+gap), yy+label, cw, ch, p)
+	}
+}
+
+func (c *ovCanvas) drawScoutCard(x, y, w, h int, p ovPlayer) {
+	edge := color.NRGBA{55, 58, 64, 255}
+	if p.Group > 0 {
+		edge = ovGroupCol[(p.Group-1)%len(ovGroupCol)]
+	}
+	if p.Me {
+		edge = ovGold
+	}
+	bw := math.Max(1, 1.5*c.s)
+	if p.Group > 0 || p.Me {
+		bw = math.Max(2, 2*c.s)
+	}
+	c.box(x, y, w, h, 7*c.s, bw, color.NRGBA{10, 18, 28, 255}, edge)
+	in := int(math.Ceil(bw))
+	imgH := c.px(scImgH)
+	art := p.tile
+	if art == nil {
+		art = p.icon
+	}
+	if art != nil {
+		c.picture(art, x+in, y+in, w-2*in, imgH, 6*c.s, edge, 0, c.px(70))
+	}
+	cx := x + w/2
+	// nick por cima da arte, campeão e rota embaixo
+	name := p.Name
+	if name == "" {
+		name = p.Champ
+	}
+	ncol := ovTitle
+	if p.Me {
+		ncol = ovGold
+	}
+	c.textCenter(cx, y+imgH-c.px(8), c.fit(name, 15.5, true, w-c.px(16)), 15.5, ncol, true)
+	sub := p.Champ
+	if p.Pos != "" {
+		sub = strings.TrimPrefix(sub+" · "+p.Pos, " · ")
+	}
+	if sub == "" {
+		sub = "Escolhendo…"
+	}
+	c.textCenter(cx, y+imgH+c.px(13), c.fit(sub, 12, false, w-c.px(16)), 12, ovDim, false)
+	// elo
+	yy := y + imgH + c.px(38)
+	rank := p.Rank
+	switch {
+	case !p.Ready:
+		rank = "…"
+	case rank == "":
+		rank = "Sem elo"
+	case rank != "Sem elo":
+		rank += fmt.Sprintf(" · %d PDL", p.LP)
+	}
+	c.textCenter(cx, yy, c.fit(rank, 14, true, w-c.px(12)), 14, ovTitle, true)
+	if !p.Ready {
+		c.textCenter(cx, yy+c.px(22), "buscando estatísticas…", 12, ovDim, false)
+		return
+	}
+	yy += c.px(19)
+	if p.SeasonWR >= 0 {
+		t1, t2, t3 := "Temporada ", fmt.Sprintf("%d%%", p.SeasonWR), fmt.Sprintf(" · %d jogos", p.SeasonN)
+		if p.Flex {
+			t1 = "Flex "
+		}
+		tw := c.textW(t1, 12, false) + c.textW(t2, 12.5, true) + c.textW(t3, 12, false)
+		xx := cx - tw/2
+		xx += c.text(xx, yy, t1, 12, ovDim, false)
+		xx += c.text(xx, yy, t2, 12.5, wrCol(p.SeasonWR), true)
+		c.text(xx, yy, t3, 12, ovDim, false)
+	} else {
+		c.textCenter(cx, yy, "Sem ranqueada", 12, ovDim, false)
+	}
+	// etiquetas, centralizadas, até 2 linhas
+	yy += c.px(10)
+	var line []ovBadge
+	lineW := 0
+	rows := 0
+	flush := func() {
+		if len(line) == 0 || rows >= 2 {
+			return
+		}
+		xx := cx - lineW/2
+		for _, b := range line {
+			xx += c.pill(xx, yy, b.Text, 11.5, badgeCol(b.Kind), 0) + c.px(5)
+		}
+		yy += c.px(23)
+		rows++
+		line, lineW = nil, 0
+	}
+	for _, b := range p.Badges {
+		bwid := c.pillW(b.Text, 11.5)
+		if lineW > 0 && lineW+c.px(5)+bwid > w-c.px(12) {
+			flush()
+		}
+		if lineW > 0 {
+			lineW += c.px(5)
+		}
+		line = append(line, b)
+		lineW += bwid
+	}
+	flush()
+	// rodapé: com o campeão e KDA; últimas partidas com barra de vitórias
+	pad := c.px(10)
+	by := y + h - c.px(54)
+	if p.ChampN > 0 {
+		cwr := p.ChampW * 100 / p.ChampN
+		xx := x + pad
+		xx += c.text(xx, by, fmt.Sprintf("%d%%", cwr), 13, wrCol(cwr), true)
+		c.text(xx+c.px(4), by, fmt.Sprintf("com ele (%d)", p.ChampN), 11.5, ovDim, false)
+	} else if p.RecentN > 0 {
+		c.text(x+pad, by, "1ª vez com ele", 11.5, ovDim, false)
+	}
+	if p.KDA != "" {
+		c.textRight(x+w-pad, by, fmtDec(p.KDARatio, 2)+" KDA", 12.5, ovBody, true)
+	}
+	if p.RecentN > 0 {
+		ly := by + c.px(19)
+		c.text(x+pad, ly, fmt.Sprintf("Últimas %d", p.RecentN), 11.5, ovDim, false)
+		c.textRight(x+w-pad, ly, fmt.Sprintf("%dV %dD", p.RecentW, p.RecentN-p.RecentW), 12, wrCol(p.RecentW*100/p.RecentN), true)
+		bx, bwid, bh := x+pad, w-2*pad, c.px(5)
+		bar := ly + c.px(9)
+		gw := bwid * p.RecentW / p.RecentN
+		red := color.NRGBA{170, 70, 70, 255}
+		c.box(bx, bar, bwid, bh, 2*c.s, 0, red, red)
+		if gw > 0 {
+			gr := color.NRGBA{70, 170, 100, 255}
+			c.box(bx, bar, gw, bh, 2*c.s, 0, gr, gr)
 		}
 	}
 }

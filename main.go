@@ -218,6 +218,9 @@ func main() {
 		remote.setCiencia(c)
 		return true, nil
 	})
+	bindAsync(w, "overlayScout", func(a []string) (any, error) {
+		return map[string]any{"phase": scout.currentPhase(), "players": scout.view()}, nil
+	})
 	bindAsync(w, "overlayGet", func(a []string) (any, error) { return overlay.config(), nil })
 	bindAsync(w, "overlaySet", func(a []string) (any, error) {
 		var c ovConfig

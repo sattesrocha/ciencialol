@@ -11,14 +11,12 @@ package main
 import (
 	"crypto/tls"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"image"
 	"math"
 	"net/http"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -294,179 +292,6 @@ func nextSkill(d *ldAll, order []string) (string, int) {
 	return "", level
 }
 
-// ---- tela de carregamento ----
-
-type ovSlot struct {
-	Team     int // 100 (azul, fileira de cima) ou 200
-	ChampID  int
-	Champ    string
-	Puuid    string
-	Me, Ally bool
-	Rank     string // "Ouro II", "Sem elo"
-	WR       int    // % na ranqueada solo/duo da temporada; -1 sem dados
-	Games    int    // partidas no histórico consultado
-	OnChamp  int    // dessas, com o campeão atual
-	Streak   int    // >0 vitórias seguidas, <0 derrotas seguidas
-	Ready    bool   // já buscou
-}
-
-var tierPT = map[string]string{"IRON": "Ferro", "BRONZE": "Bronze", "SILVER": "Prata", "GOLD": "Ouro", "PLATINUM": "Platina",
-	"EMERALD": "Esmeralda", "DIAMOND": "Diamante", "MASTER": "Mestre", "GRANDMASTER": "Grão-Mestre", "CHALLENGER": "Desafiante"}
-
-func rankName(tier, div string) string {
-	t, ok := tierPT[strings.ToUpper(tier)]
-	if !ok {
-		return "Sem elo"
-	}
-	if div == "" || div == "NA" || strings.HasPrefix(strings.ToUpper(tier), "MASTER") || strings.ToUpper(tier) == "GRANDMASTER" || strings.ToUpper(tier) == "CHALLENGER" {
-		return t
-	}
-	return t + " " + div
-}
-
-// selo curto de um jogador (texto, tipo): tipo "good" (ouro), "bad" (vermelho), "info" (azul), "" (cinza)
-func slotBadge(s ovSlot) (string, string) {
-	switch {
-	case !s.Ready:
-		return "", ""
-	case s.Streak <= -3:
-		return fmt.Sprintf("%d derrotas seguidas", -s.Streak), "bad"
-	case s.Streak >= 3:
-		return fmt.Sprintf("%d vitórias seguidas", s.Streak), "good"
-	case s.Games >= 10 && s.OnChamp*100 >= s.Games*40:
-		return "Main", "good"
-	case s.Games >= 10 && s.OnChamp == 0:
-		return "Testando", "info"
-	case s.Games > 0:
-		return fmt.Sprintf("%d de %d com ele", s.OnChamp, s.Games), ""
-	}
-	return "", ""
-}
-
-func fillSlotHistory(s *ovSlot, games []lcuGameStats) {
-	s.Games, s.OnChamp, s.Streak = len(games), 0, 0
-	for _, g := range games {
-		if g.Champ == s.ChampID {
-			s.OnChamp++
-		}
-	}
-	if len(games) == 0 {
-		return
-	}
-	w, n := games[0].Win, 0 // mais recente primeiro
-	for _, g := range games {
-		if g.Win != w {
-			break
-		}
-		n++
-	}
-	if w {
-		s.Streak = n
-	} else {
-		s.Streak = -n
-	}
-}
-
-// histórico de qualquer jogador pelo cliente do LoL (mais recente primeiro)
-func lcuHistoryOf(c *lcuConn, puuid string, n int) ([]lcuGameStats, error) {
-	var mh struct {
-		Games struct {
-			Games []lcuMHGame `json:"games"`
-		} `json:"games"`
-	}
-	if _, err := c.do("GET", fmt.Sprintf("/lol-match-history/v1/products/lol/%s/matches?begIndex=0&endIndex=%d", puuid, n-1), nil, &mh); err != nil {
-		return nil, err
-	}
-	var out []lcuGameStats
-	for _, g := range mh.Games.Games {
-		pid := 0
-		for _, id := range g.ParticipantIdentities {
-			if id.Player.Puuid == puuid {
-				pid = id.ParticipantID
-			}
-		}
-		for _, p := range g.Participants {
-			if pid != 0 && p.ParticipantID != pid {
-				continue
-			}
-			s := p.Stats
-			out = append(out, lcuGameStats{GameID: g.GameID, Creation: g.GameCreation, Duration: g.GameDuration, Queue: g.QueueID, Mode: g.GameMode,
-				Champ: p.ChampionID, Win: s.Win, K: s.Kills, D: s.Deaths, A: s.Assists, Gold: s.GoldEarned,
-				CS: s.TotalMinionsKilled + s.NeutralMinionsKilled, Vision: s.VisionScore, Level: s.ChampLevel})
-			break
-		}
-	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Creation > out[j].Creation })
-	return out, nil
-}
-
-func lcuRankOf(c *lcuConn, puuid string) (string, int) {
-	var r struct {
-		QueueMap map[string]struct {
-			Tier     string `json:"tier"`
-			Division string `json:"division"`
-			Wins     int    `json:"wins"`
-			Losses   int    `json:"losses"`
-		} `json:"queueMap"`
-	}
-	if _, err := c.do("GET", "/lol-ranked/v1/ranked-stats/"+puuid, nil, &r); err != nil {
-		return "", -1
-	}
-	q, ok := r.QueueMap["RANKED_SOLO_5x5"]
-	if !ok || q.Tier == "" || strings.EqualFold(q.Tier, "NONE") {
-		if f, ok := r.QueueMap["RANKED_FLEX_SR"]; ok && f.Tier != "" && !strings.EqualFold(f.Tier, "NONE") {
-			q = f
-		}
-	}
-	wr := -1
-	if q.Wins+q.Losses > 0 {
-		wr = int(math.Round(float64(q.Wins) * 100 / float64(q.Wins+q.Losses)))
-	}
-	return rankName(q.Tier, q.Division), wr
-}
-
-// jogadores da partida (pelo cliente do LoL)
-func lcuGameSlots(c *lcuConn, champName func(int) string) ([]ovSlot, error) {
-	var me struct {
-		Puuid string `json:"puuid"`
-	}
-	_, _ = c.do("GET", "/lol-summoner/v1/current-summoner", nil, &me)
-	var ss struct {
-		GameData struct {
-			TeamOne []map[string]any `json:"teamOne"`
-			TeamTwo []map[string]any `json:"teamTwo"`
-		} `json:"gameData"`
-	}
-	if _, err := c.do("GET", "/lol-gameflow/v1/session", nil, &ss); err != nil {
-		return nil, err
-	}
-	var out []ovSlot
-	myTeam := 0
-	add := func(team int, list []map[string]any) {
-		for _, p := range list {
-			s := ovSlot{Team: team, WR: -1}
-			if v, ok := num(p["championId"]); ok {
-				s.ChampID = v
-			}
-			s.Puuid, _ = p["puuid"].(string)
-			s.Champ = champName(s.ChampID)
-			if me.Puuid != "" && s.Puuid == me.Puuid {
-				s.Me, myTeam = true, team
-			}
-			out = append(out, s)
-		}
-	}
-	add(100, ss.GameData.TeamOne)
-	add(200, ss.GameData.TeamTwo)
-	if len(out) == 0 {
-		return nil, errors.New("partida sem jogadores")
-	}
-	for i := range out {
-		out[i].Ally = myTeam != 0 && out[i].Team == myTeam
-	}
-	return out, nil
-}
-
 // ---- estado e laço ----
 
 type overlayApp struct {
@@ -475,8 +300,7 @@ type overlayApp struct {
 	cfg  ovConfig
 
 	gameKey   string // muda a cada partida
-	slots     []ovSlot
-	slotsOn   bool
+	scoutUser int    // painel da partida nesta partida: 0 automático, 1 aberto, 2 minimizado
 	prices    map[int]int
 	avg       ovAvg
 	avgDone   bool
@@ -534,6 +358,14 @@ func (o *overlayApp) press(x, y int) {
 	if kind == "drag" || kind == "tab" {
 		o.drag = &ovDrag{name: name, tab: kind == "tab", start: image.Pt(x, y), origin: o.panels[name].Min}
 		o.mu.Unlock()
+		return
+	}
+	if act == "min:scout" || act == "max:scout" {
+		o.scoutUser = map[bool]int{true: 2, false: 1}[act == "min:scout"]
+		o.lastSig = ""
+		o.mu.Unlock()
+		diag("overlay: clique em %d,%d: %s", x, y, act)
+		o.poke()
 		return
 	}
 	o.mu.Unlock()
@@ -603,6 +435,13 @@ func (o *overlayApp) release() {
 			c.MinMetrics = false
 		case "items":
 			c.MinItems = false
+		case "scout":
+			o.mu.Lock()
+			o.scoutUser, o.lastSig = 1, ""
+			o.mu.Unlock()
+			diag("overlay: aba scout aberta")
+			o.poke()
+			return
 		}
 		diag("overlay: aba %s aberta", d.name)
 	} else {
@@ -683,7 +522,7 @@ func (o *overlayApp) setConfig(c ovConfig) ovConfig {
 
 func (o *overlayApp) reset() {
 	o.mu.Lock()
-	o.gameKey, o.slots, o.slotsOn, o.avg, o.avgDone, o.skills, o.skillsOn = "", nil, false, ovAvg{}, false, nil, false
+	o.gameKey, o.scoutUser, o.avg, o.avgDone, o.skills, o.skillsOn = "", 0, ovAvg{}, false, nil, false
 	o.mu.Unlock()
 }
 
@@ -712,11 +551,14 @@ func (o *overlayApp) loop() {
 
 func (o *overlayApp) step() time.Duration {
 	cfg := o.config()
+	ph, err := lcuPhase()
+	if err == nil && cfg.On && cfg.Loading {
+		scout.step(ph) // seleção de campeões e partida: busca os jogadores (também pro app)
+	}
 	if !cfg.On || !(cfg.Loading || cfg.Metrics || cfg.Items || cfg.Skills) {
 		o.hide()
 		return 2 * time.Second
 	}
-	ph, err := lcuPhase()
 	if err != nil || (ph != "InProgress" && ph != "GameStart") {
 		if o.lastNote != "" {
 			o.note("fora de partida")
@@ -724,6 +566,9 @@ func (o *overlayApp) step() time.Duration {
 		o.hide()
 		if o.gameKey != "" {
 			o.reset()
+		}
+		if ph == "ChampSelect" {
+			return 1500 * time.Millisecond
 		}
 		return 2 * time.Second
 	}
@@ -744,16 +589,22 @@ func (o *overlayApp) step() time.Duration {
 	f.W, f.H = gw.W, gw.H
 	f.MinMetrics, f.MinItems = cfg.MinMetrics, cfg.MinItems
 	f.Pos = o.framePos(cfg, gw.W, gw.H)
-	if loading {
-		if !cfg.Loading {
-			o.hide()
-			return time.Second
-		}
-		o.ensureSlots()
+	f.Loading = loading
+	if cfg.Loading {
+		f.Players = scout.view()
+		open := loading // aberto no carregamento; na partida vira a aba "Partida" (abre com um clique)
 		o.mu.Lock()
-		f.Slots = append([]ovSlot(nil), o.slots...)
+		switch o.scoutUser {
+		case 1:
+			open = true
+		case 2:
+			open = false
+		}
 		o.mu.Unlock()
-		if len(f.Slots) == 0 {
+		f.ScoutOpen = open
+	}
+	if loading {
+		if len(f.Players) == 0 {
 			o.note("carregamento: sem jogadores ainda")
 			o.hide()
 			return time.Second
@@ -779,7 +630,7 @@ func (o *overlayApp) step() time.Duration {
 	}
 	mode := "partida"
 	if loading {
-		mode = fmt.Sprintf("carregamento (%d jogadores)", len(f.Slots))
+		mode = fmt.Sprintf("carregamento (%d jogadores)", len(f.Players))
 	}
 	if !gw.Front {
 		o.note("%s, jogo %dx%d fora de foco", mode, gw.W, gw.H)
@@ -788,7 +639,7 @@ func (o *overlayApp) step() time.Duration {
 	}
 	o.note("%s, jogo %dx%d em %d,%d, desenhando", mode, gw.W, gw.H, gw.X, gw.Y)
 	pos := fmt.Sprintf("@%d,%d", gw.X, gw.Y)
-	sig, fast := f.sig()+pos, fmt.Sprintf("%dx%d%s|%s%d|%v|%v%v|%v", f.W, f.H, pos, f.Skill, f.Level, len(f.Slots), f.MinMetrics, f.MinItems, f.Pos)
+	sig, fast := f.sig()+pos, fmt.Sprintf("%dx%d%s|%s%d|%v|%v%v|%v", f.W, f.H, pos, f.Skill, f.Level, len(f.Players), f.MinMetrics, f.MinItems, f.Pos)
 	// métricas mudam todo segundo: redesenha no máximo a cada 4 s, a não ser que a habilidade mude
 	due := loading || fast != o.lastFast || time.Since(o.lastAt) >= 4*time.Second
 	if !o.shown || (sig != o.lastSig && due) {
@@ -807,97 +658,6 @@ func (o *overlayApp) step() time.Duration {
 		return 700 * time.Millisecond
 	}
 	return time.Second
-}
-
-// busca (uma vez por partida, em segundo plano) elo e histórico dos 10 jogadores
-func (o *overlayApp) ensureSlots() {
-	o.mu.Lock()
-	if o.slotsOn {
-		o.mu.Unlock()
-		return
-	}
-	o.slotsOn = true
-	key := o.gameKey
-	o.mu.Unlock()
-	go func() {
-		c, err := lcuConnect()
-		if err != nil {
-			diag("overlay: sem cliente do LoL: %v", err)
-			return
-		}
-		c.cl.Timeout = 12 * time.Second
-		names := map[int]string{}
-		var cs []rmChamp
-		if _, err := c.do("GET", "/lol-game-data/assets/v1/champion-summary.json", nil, &cs); err == nil {
-			for _, ch := range cs {
-				names[ch.ID] = ch.Name
-			}
-		}
-		slots, err := lcuGameSlots(c, func(id int) string {
-			if n, ok := names[id]; ok {
-				return n
-			}
-			return remote.champName(id)
-		})
-		if err != nil {
-			diag("overlay: jogadores: %v", err)
-			o.mu.Lock()
-			o.slotsOn = false // tenta de novo no próximo passo
-			o.mu.Unlock()
-			return
-		}
-		publish := func() {
-			o.mu.Lock()
-			if o.gameKey == key {
-				o.slots = append([]ovSlot(nil), slots...)
-			}
-			o.mu.Unlock()
-		}
-		n100 := 0
-		for _, x := range slots {
-			if x.Team == 100 {
-				n100++
-			}
-		}
-		diag("overlay: jogadores da partida: %d no azul, %d no vermelho", n100, len(slots)-n100)
-		publish()
-		var wg sync.WaitGroup
-		var smu sync.Mutex
-		sem := make(chan struct{}, 3)
-		for i := range slots {
-			if slots[i].Puuid == "" {
-				smu.Lock()
-				slots[i].Ready = true
-				smu.Unlock()
-				continue
-			}
-			wg.Add(1)
-			go func(i int) {
-				defer wg.Done()
-				sem <- struct{}{}
-				defer func() { <-sem }()
-				rank, wr := lcuRankOf(c, slots[i].Puuid)
-				games, _ := lcuHistoryOf(c, slots[i].Puuid, 20)
-				smu.Lock()
-				slots[i].Rank, slots[i].WR = rank, wr
-				fillSlotHistory(&slots[i], games)
-				slots[i].Ready = true
-				smu.Unlock()
-				smu.Lock()
-				publish()
-				smu.Unlock()
-			}(i)
-		}
-		wg.Wait()
-		publish()
-		ok := 0
-		for _, x := range slots {
-			if x.Rank != "" {
-				ok++
-			}
-		}
-		diag("overlay: elo e histórico prontos (%d de %d com elo)", ok, len(slots))
-	}()
 }
 
 // preços dos itens, médias do histórico e ordem de habilidades (uma vez por partida)
@@ -982,7 +742,8 @@ func (o *overlayApp) ensureGameData(d *ldAll) {
 
 type ovFrame struct {
 	W, H                 int
-	Slots                []ovSlot
+	Players              []ovPlayer
+	Loading, ScoutOpen   bool
 	Metrics              *ovMetrics
 	Lanes                []ovLane
 	TeamDiff             int
@@ -997,10 +758,10 @@ type ovFrame struct {
 func (f ovFrame) sig() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%dx%d|", f.W, f.H)
-	for _, s := range f.Slots {
-		t, _ := slotBadge(s)
-		fmt.Fprintf(&b, "%s%d%s%d%s;", s.Champ, s.Team, s.Rank, s.WR, t)
+	for _, p := range f.Players {
+		fmt.Fprintf(&b, "%s%s%d%v%d%v%d;", p.Champ, p.Rank, p.SeasonWR, p.Ready, p.Group, p.Badges, p.ChampN)
 	}
+	fmt.Fprintf(&b, "L%vO%v|", f.Loading, f.ScoutOpen)
 	if m := f.Metrics; m != nil {
 		fmt.Fprintf(&b, "m%.1f/%.0f/%.0f/%.1f|", m.CSMin, m.GoldMin, m.KP, m.VisMin)
 	}
