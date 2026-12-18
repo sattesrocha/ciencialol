@@ -124,8 +124,24 @@ func ovGameWindow() (ovGameWin, bool) {
 	if w <= 0 || hh <= 0 {
 		return ovGameWin{}, false
 	}
-	return ovGameWin{X: int(pt.X), Y: int(pt.Y), W: w, H: hh, Front: fg == h || (ovHwnd != 0 && fg == ovHwnd)}, true
+	front := fg == h || (ovHwnd != 0 && fg == ovHwnd)
+	if !front {
+		// na tela de carregamento o Windows às vezes não dá o foco pro jogo, mesmo com ele na tela:
+		// vale também se o que está visível no meio da janela é o próprio jogo
+		cx, cy := int32(pt.X)+int32(w/2), int32(pt.Y)+int32(hh/2)
+		at, _, _ := pOvWindowFromPoint.Call(uintptr(uint32(cx)) | uintptr(uint32(cy))<<32)
+		if at != 0 {
+			root, _, _ := pOvGetAncestor.Call(at, 2) // GA_ROOT
+			front = root == h
+		}
+	}
+	return ovGameWin{X: int(pt.X), Y: int(pt.Y), W: w, H: hh, Front: front}, true
 }
+
+var (
+	pOvWindowFromPoint = ovU32.NewProc("WindowFromPoint")
+	pOvGetAncestor     = ovU32.NewProc("GetAncestor")
+)
 
 func ovWndProc(hwnd, msg, wp, lp uintptr) uintptr {
 	const wmNCHitTest = 0x0084

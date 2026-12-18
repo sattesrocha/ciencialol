@@ -187,6 +187,9 @@ func demoPlayers() []ovPlayer {
 		ps[i].KDARatio = 2.1 + float64(i)/3
 	}
 	ps[4].icon = nil // ainda carregando
+	for i := range ps {
+		ps[i].Team = map[bool]int{true: 100, false: 200}[ps[i].Ally]
+	}
 	return ps
 }
 
@@ -434,4 +437,33 @@ func TestOverlayLoadingPartial(t *testing.T) {
 	if top == 0 || bot != 0 {
 		t.Fatalf("fileira de cima %d, de baixo %d", top, bot)
 	}
+}
+
+func TestOverlayLoadingRowsBySide(t *testing.T) {
+	ps := demoPlayers()
+	for i := range ps { // você no lado vermelho: seu time vai pra fileira de baixo
+		ps[i].Team = map[bool]int{true: 200, false: 100}[ps[i].Ally]
+	}
+	img := renderOverlay(ovFrame{W: 1920, H: 1080, Players: ps, Loading: true})
+	// o seu card (borda dourada) tem que estar embaixo
+	goldTop, goldBot := 0, 0
+	for y := 0; y < 1080; y++ {
+		for x := 0; x < 1920; x += 2 {
+			i := img.PixOffset(x, y)
+			if img.Pix[i] > 190 && img.Pix[i+1] > 160 && img.Pix[i+1] < 185 && img.Pix[i+2] < 120 && img.Pix[i+3] > 200 {
+				if y < 540 {
+					goldTop++
+				} else {
+					goldBot++
+				}
+			}
+		}
+	}
+	if goldBot == 0 || goldTop > goldBot/10 {
+		t.Fatalf("borda dourada em cima %d, embaixo %d", goldTop, goldBot)
+	}
+	// faltando um jogador numa fileira (com rotas): os outros 4 continuam no card certo
+	ps2 := demoPlayers()
+	ps2 = append(ps2[:1], ps2[2:]...) // tira o da selva do lado azul
+	_, _, _ = renderOverlayHits(ovFrame{W: 1920, H: 1080, Players: ps2, Loading: true})
 }

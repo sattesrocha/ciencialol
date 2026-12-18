@@ -716,7 +716,7 @@ func (o *overlayApp) step() time.Duration {
 		o.mu.Unlock()
 	}
 	d, err := liveData()
-	if err == nil && d.GameData.GameTime >= 1 {
+	if err == nil && d.GameData.GameTime > 0 {
 		o.mu.Lock()
 		o.seenLive = true
 		o.mu.Unlock()
@@ -724,12 +724,14 @@ func (o *overlayApp) step() time.Duration {
 	o.mu.Lock()
 	seen := o.seenLive
 	o.mu.Unlock()
-	if seen && (err != nil || d.GameData.GameTime < 1) {
+	if seen && (err != nil || d.GameData.GameTime <= 0) {
 		// a partida já começou e o jogo demorou a responder: não é tela de carregamento,
 		// só pula este passo (nada de animação nem caixas no meio do jogo)
 		return time.Second
 	}
-	loading := err != nil || d.GameData.GameTime < 1
+	// carregando: o jogo ainda não responde (ou responde com o relógio parado no zero).
+	// Assim que o relógio anda (os campeões entraram no mapa), é partida.
+	loading := err != nil || d.GameData.GameTime <= 0
 	// animação de entrada, uma vez por partida, assim que a tela de carregamento aparece
 	if loading && cfg.Loading && gw.Front {
 		o.mu.Lock()

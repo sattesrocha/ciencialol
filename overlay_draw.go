@@ -444,22 +444,40 @@ func sortByPos(l []ovPlayer) {
 	sort.SliceStable(l, func(i, j int) bool { return posOrder[l[i].Pos] < posOrder[l[j].Pos] })
 }
 
+// Fileiras da tela de carregamento: o LoL põe o lado azul (100) em cima e o vermelho (200) embaixo,
+// seja qual for o seu time. Dentro da fileira, na ordem das rotas.
 func (c *ovCanvas) drawLoadingCards(f ovFrame) bool {
-	var mine, them []ovPlayer
+	var blue, red []ovPlayer
 	for _, p := range f.Players {
-		if p.Ally {
-			mine = append(mine, p)
-		} else {
-			them = append(them, p)
+		switch p.Team {
+		case 100:
+			blue = append(blue, p)
+		case 200:
+			red = append(red, p)
 		}
 	}
-	sortByPos(mine)
-	sortByPos(them)
 	drew := false
 	H := float64(f.H)
 	w, h := int(lsBoxW*H), int(lsBoxH*H)
-	for row, list := range [][]ovPlayer{mine, them} {
-		if len(list) != 5 { // fileira incompleta (ainda chegando, ou outro modo): não dá pra saber o card
+	for row, list := range [][]ovPlayer{blue, red} {
+		// lugar de cada um na fileira: pela rota (dá certo mesmo faltando alguém) ou, sem rotas, pela ordem
+		slots := map[int]ovPlayer{}
+		byPos := len(list) > 0
+		for _, p := range list {
+			if _, ok := posOrder[p.Pos]; !ok {
+				byPos = false
+			}
+		}
+		if byPos {
+			for _, p := range list {
+				slots[posOrder[p.Pos]] = p
+			}
+		} else if len(list) == 5 {
+			for i, p := range list {
+				slots[i] = p
+			}
+		}
+		if len(slots) == 0 {
 			continue
 		}
 		drew = true
@@ -467,7 +485,11 @@ func (c *ovCanvas) drawLoadingCards(f ovFrame) bool {
 		if row == 1 {
 			top = int(lsTop2 * H)
 		}
-		for i, p := range list {
+		for i := 0; i < 5; i++ {
+			p, ok := slots[i]
+			if !ok {
+				continue
+			}
 			cx := float64(f.W)/2 + lsOffX*H + float64(i-2)*lsPitch*H
 			x := int(cx) - w/2
 			edge := color.NRGBA{90, 80, 55, 255}
