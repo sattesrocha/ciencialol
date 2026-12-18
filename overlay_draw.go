@@ -427,10 +427,10 @@ func (c *ovCanvas) fit(str string, size float64, bold bool, w int) string {
 const (
 	lsPitch = 296.0 / 1080 // distância entre os centros dos cards
 	lsOffX  = -5.0 / 1080  // o card do meio fica 5 px à esquerda do centro
-	lsBoxW  = 232.0 / 1080
-	lsTop1  = 208.0 / 1080 // caixa da fileira de cima: de 208 a 388
-	lsTop2  = 731.0 / 1080 // fileira de baixo: de 731 a 911
-	lsBoxH  = 180.0 / 1080
+	lsBoxW  = 247.0 / 1080 // quase a largura do card (255)
+	lsTop1  = 146.0 / 1080 // caixa da fileira de cima: de 146 a 390 (o nome da skin fica em ~398)
+	lsTop2  = 669.0 / 1080 // fileira de baixo: de 669 a 913 (nome da skin em ~941)
+	lsBoxH  = 244.0 / 1080
 )
 
 var posOrder = map[string]int{"Topo": 0, "Selva": 1, "Meio": 2, "Atirador": 3, "Suporte": 4}
@@ -500,11 +500,175 @@ func (c *ovCanvas) drawLoadingCards(f ovFrame) bool {
 			if p.Me {
 				edge, bw = ovGold, math.Max(2, 2*c.s)
 			}
-			c.box(x, top, w, h, 6*c.s, bw, color.NRGBA{1, 10, 19, 228}, edge)
-			c.drawStats(x, top+c.px(24), w, top+h, p)
+			_ = bw
+			c.drawLoadingBox(x, top, w, h, p, edge, p.Group > 0 || p.Me)
 		}
 	}
 	return drew
+}
+
+// cor de cada elo
+var tierCol = map[string]color.NRGBA{
+	"Ferro": {150, 140, 135, 255}, "Bronze": {196, 132, 92, 255}, "Prata": {176, 190, 200, 255}, "Ouro": {232, 190, 90, 255},
+	"Platina": {78, 205, 190, 255}, "Esmeralda": {60, 200, 120, 255}, "Diamante": {110, 160, 250, 255}, "Mestre": {200, 110, 240, 255},
+	"Grão-Mestre": {240, 90, 90, 255}, "Desafiante": {120, 220, 255, 255},
+}
+
+// fundo que começa transparente em cima (a arte do campeão aparece) e escurece pra baixo
+func (c *ovCanvas) fadeBox(x, y, w, h int, r float64, fill, edge color.NRGBA, bw float64, fade float64) {
+	b := c.img.Bounds()
+	cx, cy := float64(x)+float64(w)/2, float64(y)+float64(h)/2
+	hx, hy := float64(w)/2, float64(h)/2
+	for py := y; py < y+h; py++ {
+		if py < b.Min.Y || py >= b.Max.Y {
+			continue
+		}
+		f := clamp01(float64(py-y) / (fade * float64(h)))
+		f = f * f * (3 - 2*f)
+		for px := x; px < x+w; px++ {
+			if px < b.Min.X || px >= b.Max.X {
+				continue
+			}
+			qx := math.Abs(float64(px)+0.5-cx) - (hx - r)
+			qy := math.Abs(float64(py)+0.5-cy) - (hy - r)
+			d := math.Hypot(math.Max(qx, 0), math.Max(qy, 0)) + math.Min(math.Max(qx, qy), 0) - r
+			cov := clamp01(0.5 - d)
+			if cov <= 0 {
+				continue
+			}
+			col := fill
+			if bw > 0 {
+				if t := clamp01(d + bw + 0.5); t > 0 {
+					col = lerpC(fill, edge, t)
+				}
+			}
+			blendPx(c.img, px, py, col, cov*f)
+		}
+	}
+}
+
+// caixa de um jogador na tela de carregamento, no estilo da Blitz
+func (c *ovCanvas) drawLoadingBox(x, y, w, h int, p ovPlayer, edge color.NRGBA, strong bool) {
+	bw := 0.0
+	if strong {
+		bw = math.Max(2, 2.5*c.s)
+	}
+	c.fadeBox(x, y, w, h, 7*c.s, color.NRGBA{2, 8, 16, 238}, edge, bw, .28)
+	cx := x + w/2
+	pad := c.px(12)
+	yy := y + c.px(84) // a parte de cima é só o degradê sobre a arte
+	// elo grande, na cor do elo
+	tier, rest := p.Rank, ""
+	if i := strings.IndexByte(p.Rank, ' '); i > 0 {
+		tier, rest = p.Rank[:i], p.Rank[i:]
+	}
+	if tier == "Grão-Mestre" || p.Rank == "Grão-Mestre" {
+		tier, rest = "Grão-Mestre", ""
+	}
+	switch {
+	case !p.Ready && !p.RankReady:
+		c.textCenter(cx, yy, "buscando…", 15, ovDim, false)
+		return
+	case p.Rank == "" || p.Rank == "Sem elo":
+		c.textCenter(cx, yy, "Sem elo", 18, ovDim, true)
+	default:
+		tc, ok := tierCol[tier]
+		if !ok {
+			tc = ovTitle
+		}
+		t1, t2 := tier+rest, fmt.Sprintf("  %d PDL", p.LP)
+		tw := c.textW(t1, 19, true) + c.textW(t2, 13, false)
+		xx := cx - tw/2
+		xx += c.text(xx, yy, t1, 19, tc, true)
+		c.text(xx, yy, t2, 13, ovDim, false)
+	}
+	// temporada
+	yy += c.px(21)
+	if p.SeasonWR >= 0 {
+		t1, t2 := fmt.Sprintf("%d%%", p.SeasonWR), fmt.Sprintf("  na temporada · %d jogos", p.SeasonN)
+		if p.Flex {
+			t2 = fmt.Sprintf("  na flex · %d jogos", p.SeasonN)
+		}
+		tw := c.textW(t1, 14, true) + c.textW(t2, 12, false)
+		xx := cx - tw/2
+		xx += c.text(xx, yy, t1, 14, wrCol(p.SeasonWR), true)
+		c.text(xx, yy, t2, 12, ovDim, false)
+	}
+	// etiquetas
+	yy += c.px(10)
+	var line []ovBadge
+	lineW := 0
+	rows := 0
+	flush := func() {
+		if len(line) == 0 || rows >= 2 {
+			line, lineW = nil, 0
+			return
+		}
+		xx := cx - lineW/2
+		for _, b := range line {
+			xx += c.pill(xx, yy, b.Text, 12.5, badgeCol(b.Kind), 0) + c.px(5)
+		}
+		yy += c.px(25)
+		rows++
+		line, lineW = nil, 0
+	}
+	for _, b := range p.Badges {
+		bwid := c.pillW(b.Text, 12.5)
+		if lineW > 0 && lineW+c.px(5)+bwid > w-2*pad {
+			flush()
+		}
+		if lineW > 0 {
+			lineW += c.px(5)
+		}
+		line = append(line, b)
+		lineW += bwid
+	}
+	flush()
+	if !p.Ready {
+		c.textCenter(cx, y+h-c.px(40), "buscando histórico…", 12.5, ovDim, false)
+		return
+	}
+	// números grandes: com o campeão e KDA
+	by := y + h - c.px(58)
+	half := (w - 2*pad) / 2
+	lx, rx := x+pad+half/2, x+pad+half+half/2
+	c.textCenter(lx, by-c.px(20), "COM ELE", 10.5, ovDim, false)
+	c.textCenter(rx, by-c.px(20), "KDA", 10.5, ovDim, false)
+	if p.ChampN > 0 {
+		cwr := p.ChampW * 100 / p.ChampN
+		t1, t2 := fmt.Sprintf("%d%%", cwr), fmt.Sprintf(" (%d)", p.ChampN)
+		tw := c.textW(t1, 17, true) + c.textW(t2, 12, false)
+		xx := lx - tw/2
+		xx += c.text(xx, by, t1, 17, wrCol(cwr), true)
+		c.text(xx, by, t2, 12, ovDim, false)
+	} else {
+		c.textCenter(lx, by, "1ª vez", 15, ovDim, true)
+	}
+	if p.KDA != "" {
+		kc := ovBody
+		switch {
+		case p.KDARatio >= 3:
+			kc = ovGreen
+		case p.KDARatio < 2:
+			kc = ovRed
+		}
+		c.textCenter(rx, by, fmtDec(p.KDARatio, 2), 17, kc, true)
+	}
+	// últimas partidas
+	if p.RecentN > 0 {
+		ly := y + h - c.px(24)
+		c.text(x+pad, ly, fmt.Sprintf("Últimas %d", p.RecentN), 12, ovDim, false)
+		c.textRight(x+w-pad, ly, fmt.Sprintf("%dV %dD", p.RecentW, p.RecentN-p.RecentW), 13, wrCol(p.RecentW*100/p.RecentN), true)
+		bx, bwid, bh := x+pad, w-2*pad, c.px(7)
+		bar := ly + c.px(7)
+		gw := bwid * p.RecentW / p.RecentN
+		red := color.NRGBA{180, 70, 70, 255}
+		c.box(bx, bar, bwid, bh, 3*c.s, 0, red, red)
+		if gw > 0 {
+			gr := color.NRGBA{70, 180, 105, 255}
+			c.box(bx, bar, gw, bh, 3*c.s, 0, gr, gr)
+		}
+	}
 }
 
 func (c *ovCanvas) pillW(str string, size float64) int { return c.textW(str, size, true) + 2*c.px(7) }

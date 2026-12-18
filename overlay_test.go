@@ -459,7 +459,7 @@ func TestOverlayLoadingRowsBySide(t *testing.T) {
 			}
 		}
 	}
-	if goldBot == 0 || goldTop > goldBot/10 {
+	if goldBot == 0 || goldTop*2 > goldBot { // o texto "Ouro" também é dourado; a borda pesa mais
 		t.Fatalf("borda dourada em cima %d, embaixo %d", goldTop, goldBot)
 	}
 	// faltando um jogador numa fileira (com rotas): os outros 4 continuam no card certo
