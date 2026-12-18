@@ -68,6 +68,10 @@ func TestRenderSel(t *testing.T) {
 			f.Close()
 		}
 	}
+	v.MyChamp, v.MyName = 1, "Annie"
+	if m, wr, good := matchup(v); m == "" || wr != 54 || !good {
+		t.Fatal("matchup", m, wr, good)
+	}
 	v.Remind, v.TimeLeft = true, 18
 	img, _ := renderSel(v, 1, false)
 	f, _ := os.Create(os.TempDir() + "/sel_remind.png")
@@ -87,5 +91,25 @@ func TestRenderSel(t *testing.T) {
 	f.Close()
 	if img, _ := renderSel(v, 1, true); img == nil {
 		t.Fatal("minimizada")
+	}
+}
+
+func TestBestMoment(t *testing.T) {
+	var d ldAll
+	d.ActivePlayer.RiotID = "Fulano#BR1"
+	d.Events.Events = []ldEvent{
+		{EventName: "FirstBlood", EventTime: 100, Recipient: "Fulano"},
+		{EventName: "Multikill", EventTime: 300, KillerName: "Fulano", KillStreak: 2},
+		{EventName: "Multikill", EventTime: 1102, KillerName: "Fulano", KillStreak: 3},
+		{EventName: "Multikill", EventTime: 1200, KillerName: "Outro", KillStreak: 5},
+		{EventName: "DragonKill", EventTime: 900, KillerName: "Fulano", Stolen: "False"},
+	}
+	b := bestMoment(&d)
+	if b == nil || b.Text != "Triple kill" || b.T != 1102 {
+		t.Fatalf("%+v", b)
+	}
+	d.Events.Events = append(d.Events.Events, ldEvent{EventName: "BaronKill", EventTime: 1500, KillerName: "Fulano#BR1", Stolen: "True"})
+	if b := bestMoment(&d); b.Text != "Roubou o Barão" {
+		t.Fatalf("%+v", b)
 	}
 }

@@ -28,8 +28,12 @@ func renderSel(v selView, scale float64, minimized bool) (*image.RGBA, []ovHit) 
 	}
 	// altura: cabeçalho + ciência + opção + counters
 	h := px(36) + px(86) + px(26)
+	mu, muWR, muGood := matchup(v)
 	if v.EnemyID > 0 {
 		h += px(30) + px(30)*len(v.Beat) + px(52)
+		if mu != "" {
+			h += px(28)
+		}
 	} else if v.MyPos != "" {
 		h += px(46)
 	}
@@ -105,6 +109,16 @@ func renderSel(v selView, scale float64, minimized bool) (*image.RGBA, []ovHit) 
 		c.icon(scout.iconOf(v.EnemyID), pad, y, px(20), color.NRGBA{150, 50, 50, 255})
 		c.text(pad+px(26), y+px(15), c.fit("Counters contra "+v.EnemyName, 12.5, true, w-2*pad-px(26)), 12.5, ovGold, true)
 		y += px(30)
+		if mu != "" {
+			col := ovGreen
+			if !muGood {
+				col = ovRed
+			}
+			c.box(pad, y-px(2), w-2*pad, px(24), 4*scale, 0, color.NRGBA{255, 255, 255, 12}, color.NRGBA{})
+			c.text(pad+px(8), y+px(15), c.fit(mu, 12, true, w-2*pad-px(56)), 12, ovBody, true)
+			c.textRight(w-pad-px(8), y+px(15), fmt.Sprintf("%d%%", muWR), 12.5, col, true)
+			y += px(28)
+		}
 		for _, x := range v.Beat {
 			c.icon(scout.iconOf(x.ID), pad, y, px(24), color.NRGBA{70, 70, 75, 255})
 			ncol := ovTitle
@@ -187,4 +201,22 @@ func (c *ovCanvas) check(cx, cy, size int, col color.NRGBA) {
 	x, y := float64(cx), float64(cy)
 	seg(x-s, y, x-s*0.25, y+s*0.7)
 	seg(x-s*0.25, y+s*0.7, x+s, y-s*0.7)
+}
+
+// seu campeão (já escolhido) contra o inimigo da rota, se ele está numa das listas
+func matchup(v selView) (string, int, bool) {
+	if v.MyChamp <= 0 || v.EnemyID <= 0 || v.MyChamp == v.EnemyID {
+		return "", 0, false
+	}
+	for _, x := range v.Beat {
+		if x.ID == v.MyChamp {
+			return v.MyName + " vence " + v.EnemyName, x.WR, true
+		}
+	}
+	for _, x := range v.Avoid {
+		if x.ID == v.MyChamp {
+			return v.EnemyName + " vence " + v.MyName, x.WR, false
+		}
+	}
+	return "", 0, false
 }

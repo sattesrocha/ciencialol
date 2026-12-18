@@ -30,6 +30,7 @@ type selView struct {
 	Active       bool         `json:"active"`
 	Ciencia      *rmCiencia   `json:"ciencia,omitempty"`
 	MyChamp      int          `json:"myChamp"`
+	MyName       string       `json:"myName"`
 	Locked       bool         `json:"locked"`
 	Imported     bool         `json:"imported"`
 	Importing    bool         `json:"importing"`
@@ -170,6 +171,9 @@ func (s *champSel) step(phase string, cfg ovConfig) {
 	v.Locked = locked > 0
 	if locked > 0 {
 		v.MyChamp = locked
+	}
+	if v.MyChamp > 0 {
+		v.MyName = scout.champName(c, v.MyChamp)
 	}
 	v.TimerPhase = ss.Timer.Phase
 	if !ss.Timer.IsInfinite {
@@ -317,6 +321,23 @@ func (s *champSel) fetchCtr(k, name, alias, pos string) {
 	s.lastSig = ""
 }
 
+// botão "Importar build" do próprio app
+func (s *champSel) importNow() bool {
+	s.mu.Lock()
+	busy := s.importing || s.imported || s.key == ""
+	if !busy {
+		s.importing = true
+		s.view.Status = "importando a build…"
+		s.view.Importing = true
+	}
+	s.lastSig = ""
+	s.mu.Unlock()
+	if !busy {
+		go s.doImport()
+	}
+	return !busy
+}
+
 // clique na janelinha (coordenadas da janelinha)
 func (s *champSel) click(x, y int) {
 	s.mu.Lock()
@@ -330,17 +351,7 @@ func (s *champSel) click(x, y int) {
 	s.mu.Unlock()
 	switch act {
 	case "sel:import":
-		s.mu.Lock()
-		busy := s.importing || s.imported
-		if !busy {
-			s.importing = true
-			s.view.Status = "importando a build…"
-		}
-		s.lastSig = ""
-		s.mu.Unlock()
-		if !busy {
-			go s.doImport()
-		}
+		s.importNow()
 	case "sel:app":
 		if s.openApp != nil {
 			s.openApp()

@@ -732,6 +732,31 @@ a.lnk{color:var(--gold);cursor:pointer;text-decoration:underline}
 .hfilters{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .hpick .icon{width:26px;height:26px;border-radius:6px;border-width:1px}
 .res-w{color:var(--green);font-weight:700}.res-l{color:var(--red);font-weight:700}.res-n{color:var(--dim)}
+.seldock{position:fixed;right:18px;bottom:18px;width:300px;z-index:60;background:var(--panel2);border:1px solid var(--gold3);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.55);font-size:13px;overflow:hidden}
+.seldock.remind{border-color:#eb6e6e;box-shadow:0 0 0 2px #eb6e6e55,0 12px 34px rgba(0,0,0,.55)}
+.seldock .sd-h{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid #ffffff14;color:var(--gold);font-weight:700;letter-spacing:.4px;cursor:pointer}
+.seldock .sd-h small{color:var(--muted);font-weight:400;margin-left:6px}
+.seldock .sd-b{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.seldock.min .sd-b{display:none}
+.seldock .sd-cz{display:flex;gap:10px;align-items:center}
+.seldock .sd-cz img,.seldock .sd-r img{width:34px;height:34px;border-radius:6px;border:1px solid #ffffff22}
+.seldock .sd-r img{width:26px;height:26px}
+.seldock .sd-r{display:flex;align-items:center;gap:8px}
+.seldock .sd-r .n{flex:1;font-weight:600}.seldock .sd-r.off .n{color:var(--muted);font-weight:400}
+.seldock .sd-r small{color:var(--muted);font-size:11px}
+.seldock .sd-t{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--gold);margin-top:2px}
+.seldock .sd-mu{padding:6px 8px;border-radius:8px;background:#ffffff0a;font-weight:600}
+.seldock .sd-av{display:flex;gap:10px;align-items:center;color:var(--muted);font-size:12px}
+.seldock .sd-av span{display:flex;align-items:center;gap:4px;color:#eb6e6e;font-weight:700}
+.seldock .sd-av img{width:22px;height:22px;border-radius:5px}
+.seldock .btn{justify-content:center;width:100%}
+.seldock .btn.red{background:#5a1c1c;border-color:#eb6e6e;color:#ffd6d6}
+.starchip{display:inline-flex;align-items:center;gap:3px;color:#f0c040;font-weight:700;font-size:12px;padding:2px 7px;border-radius:999px;background:#f0c04018;margin-left:6px}
+.starchip.big{font-size:14px;padding:4px 10px}
+.pg-stars{display:flex;gap:6px;justify-content:center;margin:6px 0 2px}
+.pg-stars button{font-size:30px;line-height:1;background:none;border:0;color:#5a5446;cursor:pointer;padding:2px;transition:transform .1s}
+.pg-stars button.on{color:#f0c040}.pg-stars button:hover{transform:scale(1.15)}
+.pg-card{width:100%;border-radius:12px;display:block;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 .toast{white-space:pre-line;max-width:min(680px,90vw);text-align:center;position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--panel2);border:1px solid var(--gold3);padding:11px 18px;border-radius:11px;opacity:0;transition:.25s;z-index:99;pointer-events:none;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .toast.on{opacity:1;transform:translateX(-50%)}
 .note{font-size:12px;color:var(--dim);margin-top:16px;line-height:1.5}
@@ -1077,6 +1102,7 @@ a.lnk{color:var(--gold);cursor:pointer;text-decoration:underline}
       <div class="head">
         <div><h2>Histórico</h2><p>Resultados dos experimentos.</p></div>
         <div style="display:flex;gap:8px">
+          <button class="btn gold" id="profileBtn" title="Copia um link com o seu placar pra mandar pros amigos">🔗 Meu perfil no site</button>
           <button class="btn" id="exportBtn">Exportar dados</button>
           <button class="btn" id="importBtn">Importar dados</button>
           <button class="btn" id="clearHistBtn" style="color:var(--red)">🧹 Limpar histórico</button>
@@ -1314,6 +1340,21 @@ function mergeLikes(src){
       if(!D[nm] || ts>(D[nm][1]||0)){ D[nm]=[val,ts]; ch=true; } } }
   return ch;
 }
+// ---- nota da ciência (1 a 5 estrelas, dada no fim da partida; sincroniza como as curtidas) ----
+function starsOf(id){ const L=(S.stars||{})[id]||{}; const v=Object.values(L).map(x=>Array.isArray(x)?+x[0]:0).filter(x=>x>=1&&x<=5);
+  return { n:v.length, avg:v.length? v.reduce((a,b)=>a+b,0)/v.length : 0, mine: (Array.isArray(L[meName()])?+L[meName()][0]:0) }; }
+function setStars(id, n){ S.stars=S.stars||{}; const L=S.stars[id]=S.stars[id]||{}; L[meName()]=[Math.max(1,Math.min(5,n|0)), Date.now()]; save();
+  if(typeof R!=="undefined" && R.shareSync) R.shareSync(); }
+function mergeStars(src){
+  if(!src||typeof src!=="object") return false; S.stars=S.stars||{}; let ch=false;
+  for(const [id,L] of Object.entries(src)){ if(typeof id!=="string"||id.length>60||!L||typeof L!=="object") continue;
+    const D=S.stars[id]=S.stars[id]||{};
+    for(const [n,v] of Object.entries(L)){ const nm=String(n).slice(0,18); if(!Array.isArray(v)) continue; const val=Math.max(1,Math.min(5,+v[0]|0)), ts=+v[1]||0; if(futuro(ts)) continue;
+      if(!D[nm] || ts>(D[nm][1]||0)){ D[nm]=[val,ts]; ch=true; } } }
+  return ch;
+}
+function starChip(id, big){ const r=starsOf(id); if(!r.n) return "";
+  return `<span class="starchip${big?" big":""}" title="Nota da ciência: ${r.avg.toFixed(1).replace(".",",")} de 5 (${r.n} ${r.n>1?"notas":"nota"})">★ ${r.avg.toFixed(1).replace(".",",")}</span>`; }
 function mergeOverrides(src, trusted){
   if(!src||typeof src!=="object") return false; S.overrides=S.overrides||{}; let ch=false;
   const base=new Set(window.CIENCIAS_BASE.map(c=>c.id)); const st=v=>String(v??"").slice(0,300);
@@ -2011,7 +2052,7 @@ function resultCard(p,i){
         <button class="btn sm" data-detail="${esc(c.id)}">Detalhes</button>
         ${lcuBtn(c, champ, "btn sm")}
         ${window.lcuMyBuilds && current && isMine(p, current) ? `<button class="btn sm" data-mlol="${i}" title="Suas últimas partidas com esse campeão (lidas do cliente do LoL)">🎮 Minhas partidas</button>` : ""}
-        <div class="rrow2">${likeChip(c.id)}
+        <div class="rrow2">${likeChip(c.id)}${starChip(c.id)}
         ${p.bk && p.bk.length && !current.manual ? `<button class="btn sm rerollbtn" data-undo="${i}" title="Voltar pra ciência anterior">↩</button>` : ""}
         <button class="btn sm rerollbtn" data-reroll="${i}" style="${current && current.manual ? "display:none" : ""}" title="${R.mode==="guest"?"Pedir pro anfitrião sortear outra":"Sortear outra só pra esse jogador"}">🎲</button>
         ${lcuBuildOf(c, champ) ? flashSel(p.player) : ""}</div>
@@ -2290,7 +2331,7 @@ const R = {
     // removido pelo anfitrião: ignora tudo até a pessoa pedir pra entrar de novo
     if(this.kicked[m.id] && m.type!=="join") return;
     if(m.type==="join") delete this.kicked[m.id];
-    if(m.type==="sync"){ const a=mergeLikes(m.likes), b=false, c2=mergeComments(m.cm), d=mergeCustoms(m.cu); if(a||b||c2||d){ save(); this.publish(); refreshLibIfOpen(); if(current) renderResults(false); } return; }
+    if(m.type==="sync"){ const a=mergeLikes(m.likes), b=mergeStars(m.st), c2=mergeComments(m.cm), d=mergeCustoms(m.cu); if(a||b||c2||d){ save(); this.publish(); refreshLibIfOpen(); if(current) renderResults(false); } return; }
     let mem = this.members.find(x=>x.id===m.id);
     const name = cleanName(m.name) || (mem ? mem.name : "Convidado");
     const role = ["any",...SOLO].includes(m.role) ? m.role : "any";
@@ -2336,7 +2377,7 @@ const R = {
     this.members=this.members.filter(x=>x!==mem); this.kicked[id]=Date.now();
     toast(`${mem.name} foi removido da sala`); this.publish(); this.remember(); renderOnline(true);
   },
-  shareSync(){ if(this.mode==="host") this.publish(); else if(this.mode==="guest" && !this.hostAway) this.send({type:"sync", likes:S.likes||{}, ov:S.overrides||{}, cm:S.comments||{}, cu:customPayload()}); },
+  shareSync(){ if(this.mode==="host") this.publish(); else if(this.mode==="guest" && !this.hostAway) this.send({type:"sync", likes:S.likes||{}, st:S.stars||{}, ov:S.overrides||{}, cm:S.comments||{}, cu:customPayload()}); },
   setMemberRole(id, role){ // anfitrião muda a função de qualquer um
     const mem=this.members.find(x=>x.id===id); if(!mem) return;
     mem.role=role; if(mem.host){ this.me.role=role; S.myRole=role; }
@@ -2359,7 +2400,7 @@ const R = {
         host: host ? host.name : "", n: this.members.filter(m=>m.online).length, since: this.since||Date.now() }), true); }
     // curtidas, comentários, edições e ciências criadas vão num canal separado e só quando mudam
     // (assim o sorteio e o reroll viajam leves)
-    const sy = JSON.stringify({ likes:S.likes||{}, ov:S.overrides||{}, cm:S.comments||{}, cu:customPayload() });
+    const sy = JSON.stringify({ likes:S.likes||{}, st:S.stars||{}, ov:S.overrides||{}, cm:S.comments||{}, cu:customPayload() });
     if(sy!==this.sentSync && this.mq.publish(TOPIC(this.code)+"/sync", sy, true)) this.sentSync = sy;
   },
   // ---------- convidado ----------
@@ -2448,7 +2489,7 @@ const R = {
       mq.opts.onconnect = () => { mq.subscribe(base+"/state"); mq.subscribe(base+"/sync"); if(gotState) this.send({type:"join"}); };
       mq.on((t,p,ret)=>{
         if(t===base+"/sync" && this.mq===mq){ let o; try{ o=JSON.parse(p); }catch(e){ return; } if(!o) return;
-          const a=mergeLikes(o.likes), b=false, c2=mergeComments(o.cm), d=mergeCustoms(o.cu);
+          const a=mergeLikes(o.likes), b=mergeStars(o.st), c2=mergeComments(o.cm), d=mergeCustoms(o.cu);
           if(a||b||c2||d){ save(); refreshLibIfOpen(); if(current && !busy) renderResults(false); } return; }
         if(t!==base+"/state" || this.mq!==mq) return; let o; try{ o=JSON.parse(p); }catch(e){ return; }
         if(o.closed){ if(gotState){ this.leave(true); this.forget(); toast("O anfitrião fechou a sala"); } else if(k===list.length-1){ this.leave(true); this.forget(); toast(`A sala ${code} foi fechada.`); } return; }
@@ -2477,7 +2518,7 @@ const R = {
   onState(o, retained){
     if(Array.isArray(o.kicked) && o.kicked.includes(this.me.id) && !retained){
       this.leave(true); this.forget(); toast("O anfitrião te removeu da sala. Dá pra entrar de novo com o código."); return; }
-    if(o.likes||o.ov||o.cm||o.cu){ const a=mergeLikes(o.likes), b=false, c2=mergeComments(o.cm), d=mergeCustoms(o.cu); if(a||b||c2||d){ save(); refreshLibIfOpen(); if(current && !busy) renderResults(false); } }
+    if(o.likes||o.ov||o.cm||o.cu||o.st){ const a=mergeLikes(o.likes), b=mergeStars(o.st), c2=mergeComments(o.cm), d=mergeCustoms(o.cu); if(a||b||c2||d){ save(); refreshLibIfOpen(); if(current && !busy) renderResults(false); } }
     this.lastState = o; this.lastSeenAt = Date.now();
     { const k = o.kind==="free" ? "free" : "ciencia"; if(k!==this.kind){ this.kind=k; this.remember(); }
       const tab = k==="free" ? "free" : "online"; if(uiMode!==tab){ uiMode=tab; tabSeg(tab); renderOnline(true); } }
@@ -3105,7 +3146,7 @@ function openFlbDetail(c){
     <div class="dbody">
       <div style="display:flex;gap:14px;align-items:flex-end">${iconDiv(c.champ)}${c.duo?iconDiv(c.champ2):""}
         <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:4px">${c.roles.map(rolePill).join("")}${(c.modes||[]).map(m=>`<span class="role r-duo"><i></i>${esc(m)}</span>`).join("")}</div></div>
-      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><h3>${esc(c.nome)}</h3>${likeChip(id,true)}</div>
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><h3>${esc(c.nome)}</h3>${likeChip(id,true)}${starChip(id,true)}</div>
       <div class="flbmeta">${f.approved?'<span class="appr">🏆 FLB Approved</span>':""}
         <span>Guia de <b>${esc(f.author||"?")}</b></span>${f.patch?`<span>Patch ${esc(f.patch)}</span>`:""}
 </div>
@@ -3142,7 +3183,7 @@ function openDetail(id){
     <div class="dbody">
       <div style="display:flex;gap:14px;align-items:flex-end">${iconDiv(c.champ)}${c.duo?iconDiv(c.champ2):""}
         <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:4px">${c.roles.map(rolePill).join("")}</div></div>
-      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><h3>${esc(c.nome)}</h3>${likeChip(id,true)}</div>
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><h3>${esc(c.nome)}</h3>${likeChip(id,true)}${starChip(id,true)}</div>
       ${likesOf(id).length?`<div class="likedby">❤ Curtido por ${esc(likesOf(id).join(", "))}</div>`:""}
       ${synPartner(c)?`<div class="synref">🤝 <b>Sinergia</b> com <a data-detail="${esc(synPartner(c).id)}">${esc(synPartner(c).nome)}</a> (${esc(synPartner(c).champ)}). Quando os dois caem juntos na roleta, é a dupla da guia.</div>`:""}
       ${c.flbRef?`<div class="flbref">🎮 Build de <b>${esc(c.flbRef.author||"?")}</b>${c.flbRef.patch?` · patch ${esc(c.flbRef.patch)}`:""} · <a data-open="${esc(c.flbRef.url)}">ver a guia completa no site ↗</a></div>`:""}
@@ -3606,6 +3647,130 @@ async function celScout(){
     <div class="scout-cols"><div><p class="scout-h" style="color:#64bef0">Seu time</p>${mine.map(row).join("")}</div>
     <div><p class="scout-h" style="color:#eb6e6e">Inimigos</p>${them.length? them.map(row).join("") : `<p class="note">Aparecem quando a partida carregar.</p>`}</div></div></div>`;
 }
+// ---- seleção de campeões: painel no app (ciência, importar e counters da rota) ----
+let SEL_MIN=false, SEL_KEY="";
+function selWr(w,good){ return `<b style="color:${good?(w>=50?"#6fcf73":"#eb6e6e"):"#eb6e6e"}">${w}%</b>`; }
+async function selDock(){
+  if(!window.selView) return;
+  let v; try{ v=await window.selView(); }catch(e){ return; }
+  let box=$("#selDock");
+  const cz=v&&v.ciencia&&v.ciencia.key>0?v.ciencia:null;
+  if(!v || !v.active || (!cz && !v.enemyId)){ if(box) box.remove(); return; }
+  if(!box){ box=document.createElement("div"); box.id="selDock"; box.className="seldock"; document.body.appendChild(box); }
+  box.classList.toggle("min", SEL_MIN); box.classList.toggle("remind", !!v.remind);
+  const img=(id,n)=>{ const c=CHAMP_BY_KEY[id]; return `<img src="${iconUrl(c?c.name:n)}" alt="" onerror="this.style.visibility='hidden'">`; };
+  let h=`<div class="sd-h" id="sdHead"><span>⚔️ Seleção${v.myPos?`<small>${esc(v.myPos)}</small>`:""}</span><span>${SEL_MIN?"▴":"▾"}</span></div><div class="sd-b">`;
+  if(cz){
+    h+=`<div class="sd-cz">${img(cz.key,cz.champ)}<div><b>${esc(cz.nome)}</b><br><small class="muted">${esc(cz.champ)}</small></div></div>`;
+    if(cz.payload) h+= v.imported ? `<button class="btn sm" disabled style="color:#6fcf73;border-color:#46b46955">✓ Build no LoL</button>`
+      : v.importing ? `<button class="btn sm" disabled>Importando…</button>`
+      : `<button class="btn ${v.remind?"red":"gold"} sm" id="sdImp">${v.remind?`Importar agora! Faltam ${v.timeLeft} s`:"Importar build"}</button>`;
+  }
+  if(v.enemyId){
+    const beat=v.beat||[], avoid=v.avoid||[];
+    if(v.myChamp>0 && v.myChamp!==v.enemyId){
+      const b=beat.find(x=>x.id===v.myChamp), a=avoid.find(x=>x.id===v.myChamp);
+      if(b) h+=`<div class="sd-mu">✅ ${esc(v.myName)} vence ${esc(v.enemyName)}: ${selWr(b.wr,true)}</div>`;
+      else if(a) h+=`<div class="sd-mu">⚠️ ${esc(v.enemyName)} vence ${esc(v.myName)}: ${selWr(a.wr,false)}</div>`;
+    }
+    h+=`<div class="sd-t">Counters contra ${esc(v.enemyName)}</div>`;
+    h+=beat.map(x=>`<div class="sd-r${x.pickable?"":" off"}">${img(x.id,x.name)}<span class="n">${esc(x.name)}</span><small>${x.pickable?(x.play?x.play+" jogos":""):"você não tem"}</small>${selWr(x.wr,true)}</div>`).join("");
+    if(avoid.length) h+=`<div class="sd-av">Ele vence: ${avoid.map(x=>`<span>${img(x.id,x.name)}${x.wr}%</span>`).join("")}</div>`;
+  } else if(v.myPos) h+=`<small class="muted">Counters: esperando o inimigo da sua rota travar</small>`;
+  h+=`</div>`;
+  if(box.innerHTML!==h) box.innerHTML=h;
+  $("#sdHead").onclick=()=>{ SEL_MIN=!SEL_MIN; selDock(); };
+  const bi=$("#sdImp"); if(bi) bi.onclick=async()=>{ bi.disabled=true; bi.textContent="Importando…"; try{ await window.selImport(); }catch(e){} setTimeout(selDock,800); };
+}
+setInterval(selDock, 2000);
+// ---- perfil no site: o placar vai inteiro dentro do link (nada fica guardado em servidor) ----
+function profileLink(){
+  const mine=S.history.flatMap(d=>d.picks.filter(p=>isMine(p,d)).map(p=>({...p,ts:d.ts})));
+  const done=mine.filter(p=>p.res), by={};
+  mine.forEach(p=>{ const c=byId(p.id); if(!c || c.manual) return; const b=by[p.id]=by[p.id]||{t:c.nome, c:cardChamp(p), w:0, l:0, g:0}; b.g++; if(p.res) b[p.res]++; });
+  const top=Object.entries(by).sort((a,b)=>b[1].g-a[1].g || b[1].w-a[1].w).slice(0,8).map(([id,b])=>({t:b.t, c:b.c, w:b.w, l:b.l, s:starsOf(id).mine||0}));
+  const st=mine.map(p=>p.st).filter(Boolean);
+  const ns=Object.values(S.stars||{}).filter(L=>L[meName()]).length;
+  const o={v:1, n:meName(), g:mine.length, w:done.filter(p=>p.res==="w").length, l:done.filter(p=>p.res==="l").length,
+    k:st.reduce((a,x)=>a+x.k,0), d:st.reduce((a,x)=>a+x.d,0), a:st.reduce((a,x)=>a+x.a,0), kg:st.length, ns,
+    since: mine.length? Math.min(...mine.map(p=>p.ts)) : Date.now(), at:Date.now(), top, ...(S.pgBest?{bm:S.pgBest.text}:{})};
+  const bytes=new TextEncoder().encode(JSON.stringify(o)); let bin=""; bytes.forEach(b=>bin+=String.fromCharCode(b));
+  return "https://sattesrocha.github.io/ciencialol/perfil.html#p="+btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+$("#profileBtn").onclick=()=>{ const u=profileLink(); navigator.clipboard?.writeText(u).then(()=>toast("🔗 Link do seu perfil copiado! Mande pros amigos.\nCada vez que apertar, o link sai com o placar de agora.", 6000),()=>toast(u, 10000)); };
+// ---- fim da partida: card da partida (pra compartilhar), melhor momento e nota da ciência ----
+const PG = { seen: null, busy:false };
+function pgTime(t){ t=Math.max(0,Math.round(t||0)); return Math.floor(t/60)+":"+String(t%60).padStart(2,"0"); }
+function pgImg(url){ return new Promise(res=>{ if(!url) return res(null); const i=new Image(); i.crossOrigin="anonymous"; let done=false;
+  const fin=v=>{ if(!done){ done=true; res(v); } }; i.onload=()=>fin(i); i.onerror=()=>fin(null); setTimeout(()=>fin(null),6000); i.src=url; }); }
+async function pgDraw(d, withImg){
+  const W=1200,H=630, cv=document.createElement("canvas"); cv.width=W; cv.height=H; const x=cv.getContext("2d");
+  try{ await document.fonts.load("700 40px Cinzel"); await document.fonts.load("600 20px Inter"); }catch(e){}
+  const g=d.game, champName=(CHAMP_BY_KEY[g.champ]||{}).name||d.champ||"";
+  x.fillStyle="#0a0f17"; x.fillRect(0,0,W,H);
+  if(withImg){ const sp=await pgImg(champName?splashUrl(champName):""); if(sp){ const sc=Math.max(W/sp.width,H/sp.height), w=sp.width*sc, h=sp.height*sc;
+    x.globalAlpha=.55; x.drawImage(sp, W-w+120, (H-h)/2, w, h); x.globalAlpha=1; } }
+  let gr=x.createLinearGradient(0,0,W,0); gr.addColorStop(0,"rgba(10,15,23,1)"); gr.addColorStop(.48,"rgba(10,15,23,.92)"); gr.addColorStop(1,"rgba(10,15,23,.15)"); x.fillStyle=gr; x.fillRect(0,0,W,H);
+  gr=x.createLinearGradient(0,H-160,0,H); gr.addColorStop(0,"rgba(10,15,23,0)"); gr.addColorStop(1,"rgba(10,15,23,.9)"); x.fillStyle=gr; x.fillRect(0,H-160,W,160);
+  x.strokeStyle="#c8aa6e"; x.lineWidth=3; x.strokeRect(10,10,W-20,H-20); x.strokeStyle="rgba(200,170,110,.35)"; x.lineWidth=1; x.strokeRect(20,20,W-40,H-40);
+  const L=60; x.textBaseline="alphabetic";
+  x.fillStyle="#c8aa6e"; x.font="700 20px Cinzel, Georgia, serif"; x.fillText("CIÊNCIA LOL"+(d.cz?"  ·  CIÊNCIA":"  ·  PARTIDA"), L, 72);
+  const title=d.cz?d.cz.nome:champName; let fs=58; x.font=`800 ${fs}px Cinzel, Georgia, serif`; while(x.measureText(title).width>640 && fs>30){ fs-=2; x.font=`800 ${fs}px Cinzel, Georgia, serif`; }
+  x.fillStyle="#f0e6d2"; x.fillText(title, L, 72+fs+6);
+  let y=72+fs+44; x.font="600 22px Inter, sans-serif"; x.fillStyle="#a09b8c"; x.fillText([d.cz?champName:"", d.name].filter(Boolean).join("  ·  "), L, y);
+  y+=48; x.font="800 30px Inter, sans-serif"; x.fillStyle=g.win?"#6fcf73":"#eb6e6e"; const res=g.win?"VITÓRIA":"DERROTA"; x.fillText(res, L, y);
+  const rw=x.measureText(res).width; x.font="500 22px Inter, sans-serif"; x.fillStyle="#a09b8c"; x.fillText(`  ·  ${pgTime(g.dur)}`, L+rw, y);
+  y+=74; x.font="800 64px Inter, sans-serif"; x.fillStyle="#f0e6d2"; const kda=`${g.k} / ${g.d} / ${g.a}`; x.fillText(kda, L, y);
+  const ratio=g.d? ((g.k+g.a)/g.d).toFixed(1).replace(".",",") : "Perfeito"; const kw=x.measureText(kda).width;
+  x.font="700 24px Inter, sans-serif"; x.fillStyle="#c8aa6e"; x.fillText(`  KDA ${ratio}`, L+kw, y);
+  y+=56; const mins=Math.max(1,g.dur/60);
+  const stats=[["CS",`${g.cs} (${(g.cs/mins).toFixed(1).replace(".",",")}/min)`],["Dano",fmtK(g.dmg)],["Ouro",fmtK(g.gold)],["Visão",String(g.vis)]];
+  let sx=L; stats.forEach(([k,v])=>{ x.font="600 15px Inter, sans-serif"; x.fillStyle="#7d7868"; x.fillText(k.toUpperCase(), sx, y-26); x.font="700 24px Inter, sans-serif"; x.fillStyle="#f0e6d2"; x.fillText(v, sx, y); sx+=Math.max(120, x.measureText(v).width+44); });
+  y+=30; const items=(g.items||[]).filter(i=>i>0).slice(0,7);
+  for(let i=0;i<7;i++){ const ix=L+i*70, iy=y; x.fillStyle="#141b26"; x.fillRect(ix,iy,62,62); x.strokeStyle="rgba(200,170,110,.5)"; x.strokeRect(ix+.5,iy+.5,61,61);
+    if(withImg && items[i]){ const im=await pgImg(`https://ddragon.leagueoflegends.com/cdn/${DD}/img/item/${items[i]}.png`); if(im) x.drawImage(im, ix+2, iy+2, 58, 58); } }
+  if(d.best){ const t=`${d.best.text} aos ${pgTime(d.best.t)}`; x.font="800 28px Inter, sans-serif"; const bw=x.measureText(t).width+60, bx=W-bw-60, by=H-150;
+    x.fillStyle="rgba(200,170,110,.16)"; x.strokeStyle="#c8aa6e"; x.lineWidth=2; x.beginPath(); x.roundRect?x.roundRect(bx,by,bw,64,14):x.rect(bx,by,bw,64); x.fill(); x.stroke();
+    x.font="600 14px Inter, sans-serif"; x.fillStyle="#c8aa6e"; x.fillText("MELHOR MOMENTO", bx+30, by-10); x.font="800 28px Inter, sans-serif"; x.fillStyle="#f0e6d2"; x.fillText(t, bx+30, by+42); }
+  if(d.stars){ x.font="700 34px Inter, sans-serif"; let st=""; for(let i=1;i<=5;i++) st+=i<=d.stars?"★":"☆"; x.fillStyle="#f0c040"; x.textAlign="right"; x.fillText(st, W-60, 82); x.font="600 14px Inter, sans-serif"; x.fillStyle="#a09b8c"; x.fillText("NOTA DA CIÊNCIA", W-60, 104); x.textAlign="left"; }
+  x.font="600 18px Inter, sans-serif"; x.fillStyle="#7d7868"; x.fillText("ciencialol.vercel.app", L, H-46);
+  return cv;
+}
+async function pgCanvas(d){ let cv=await pgDraw(d,true); try{ cv.toDataURL(); return cv; }catch(e){ return await pgDraw(d,false); } }
+async function pgOpen(d){
+  const fileName=()=>`${(d.cz?d.cz.nome:d.champ)||"partida"} ${new Date(d.game.at+d.game.dur*1000).toISOString().slice(0,10)} ${d.game.gid}`;
+  const render=async()=>{
+    const cv=await pgCanvas(d); const url=cv.toDataURL("image/png"); d._url=url;
+    const r=d.cz?starsOf(d.cz.id):null;
+    openModal(`<h3 style="margin:0 0 10px">🏁 Card da partida</h3><img class="pg-card" src="${url}" alt="Card da partida">
+      ${d.cz?`<div style="text-align:center;margin-top:14px"><div class="note" style="margin:0">Quantas estrelas a ciência <b>${esc(d.cz.nome)}</b> merece?</div>
+        <div class="pg-stars">${[1,2,3,4,5].map(i=>`<button data-pgs="${i}" class="${i<=(d.stars||0)?"on":""}" title="${i} ${i>1?"estrelas":"estrela"}">★</button>`).join("")}</div>
+        ${r&&r.n?`<small class="muted">Média: ★ ${r.avg.toFixed(1).replace(".",",")} (${r.n} ${r.n>1?"notas":"nota"})</small>`:""}</div>`:""}
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap">
+        <button class="btn gold" id="pgCopy">📋 Copiar imagem</button><button class="btn" id="pgSave">💾 Salvar imagem</button></div>`);
+    document.querySelectorAll("[data-pgs]").forEach(b=>b.onclick=()=>{ d.stars=+b.dataset.pgs; setStars(d.cz.id, d.stars); refreshLibIfOpen(); if(current) renderResults(false); toast(`⭐ ${d.stars} ${d.stars>1?"estrelas":"estrela"} pra ${d.cz.nome}`); render(); });
+    $("#pgCopy").onclick=async()=>{ try{ const blob=await (await fetch(d._url)).blob(); await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]); toast("📋 Imagem copiada! Cole no Discord ou no WhatsApp"); }catch(e){ toast("Não deu pra copiar: "+String(e&&e.message||e), 6000); } };
+    $("#pgSave").onclick=async()=>{ if(!window.saveImage){ toast("Salvar só funciona no programa (.exe)"); return; } try{ const p=await window.saveImage(fileName(), d._url); toast("💾 Salvo em "+p, 7000); }catch(e){ toast("Não deu pra salvar: "+String(e&&e.message||e), 6000); } };
+  };
+  await render();
+}
+async function pgPoll(){
+  if(!window.postGame || PG.busy) return; PG.busy=true;
+  try{
+    const v=await window.postGame(); const g=v&&v.game; if(!g||!g.gid) return;
+    S.pgSeen=S.pgSeen||[]; if(S.pgSeen.includes(g.gid) || PG.seen===g.gid) return;
+    PG.seen=g.gid; S.pgSeen=[g.gid,...S.pgSeen].slice(0,30); save();
+    if(Date.now()-(g.at+g.dur*1000) > 3*3600e3) return; // partida antiga (o LoL guardou a tela de fim)
+    const d={game:g, best:v.best||null, champ:v.champ, name:v.name, cz:null, stars:0};
+    if(d.best && (!S.pgBest || d.best.rank>(S.pgBest.rank||0))){ S.pgBest={rank:d.best.rank, text:`${d.best.text} aos ${pgTime(d.best.t)} com ${(CHAMP_BY_KEY[g.champ]||{}).name||v.champ||"?"}`}; save(); }
+    const i=GST.myIdx(); const p=i>=0 && current && current.picks[i];
+    if(p && Date.now()-current.ts < 5*3600e3){ const pc=low(cardChamp(p)), gc=low((CHAMP_BY_KEY[g.champ]||{}).name||v.champ||"");
+      if(pc && pc===gc){ const c=byId(p.id); if(c){ d.cz={id:c.id, nome:c.nome}; d.stars=starsOf(c.id).mine||0; if(!p.st) attachStats(i, sanitizeSt(g)); } } }
+    if(!flagOn("postgame")) return;
+    await pgOpen(d);
+  }catch(e){} finally{ PG.busy=false; }
+}
+setInterval(pgPoll, 6000);
 let SCOUT_SEEN="";
 setInterval(async()=>{ // na seleção de campeões, avisa uma vez que o time está na aba Celular
   if(!window.overlayScout) return;
@@ -3734,7 +3899,7 @@ function renderHist(){
 }
 $("#histToggle").onclick=()=>{ S.histAll=!S.histAll; save(); renderHist(); };
 $("#exportBtn").onclick=async()=>{
-  const data={app:"ciencia-lol",v:2,exported:new Date().toISOString(),by:meName(),custom:S.custom,favs:S.favs,history:S.history,likes:S.likes||{},overrides:S.overrides||{},comments:S.comments||{},prendaHist:S.prendaHist||[]};
+  const data={app:"ciencia-lol",v:2,exported:new Date().toISOString(),by:meName(),custom:S.custom,favs:S.favs,history:S.history,likes:S.likes||{},stars:S.stars||{},overrides:S.overrides||{},comments:S.comments||{},prendaHist:S.prendaHist||[]};
   try{
     const where = await bridge.exportFile(`ciencia-lol-${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(data,null,1));
     toast(`💾 Exportado: ${S.history.length} sorteio(s), ${S.custom.length} ciência(s) criada(s), ${(S.prendaHist||[]).length} prenda(s)`+(where?`\nSalvo em: ${where}`:""), 7000);
@@ -3763,7 +3928,7 @@ $("#importFile").onchange=async e=>{
   S.prendaHist=S.prendaHist||[]; const pts=new Set(S.prendaHist.map(x=>x.ts));
   (Array.isArray(o.prendaHist)?o.prendaHist:[]).forEach(x=>{ if(x && typeof x.ts==="number" && !pts.has(x.ts)){ S.prendaHist.push({ts:x.ts, name:cleanName(x.name)||"?", text:String(x.text||"").slice(0,240), suprema:!!x.suprema, pname:x.pname?cleanName(x.pname):null, done:!!x.done}); nP++; } });
   S.prendaHist.sort((a,b)=>b.ts-a.ts);
-  mergeLikes(o.likes); mergeOverrides(o.overrides); mergeComments(o.comments);
+  mergeLikes(o.likes); mergeStars(o.stars); mergeOverrides(o.overrides); mergeComments(o.comments);
   S.history.sort((a,b)=>b.ts-a.ts); save(); R.shareSync&&R.shareSync(); renderHist(); refreshLibIfOpen(); renderHeroStats();
   const parts=[nH&&`${nH} sorteio(s) novo(s)`, nUp&&`${nUp} sorteio(s) completado(s)`, nC&&`${nC} ciência(s) criada(s)`, nP&&`${nP} prenda(s)`, nF&&`${nF} favorita(s)`].filter(Boolean);
   toast(parts.length ? "📥 Importado: "+parts.join(", ") : "📥 Nada novo nesse arquivo: tudo o que tem nele já estava no app", 7000);
@@ -3907,6 +4072,16 @@ $("#admSave").onclick=async()=>{
 /* ============ NOVIDADES ============ */
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
+  { id:"2026-12-18c", date:"18 de dezembro", items:[
+    ["🏁","<b>Card da partida</b>: quando a partida acaba, o app monta um card com a ciência, o resultado, KDA, farm, dano, ouro, visão e itens. Dá pra copiar e colar no Discord ou no WhatsApp, ou salvar a imagem."],
+    ["⚡","<b>Melhor momento</b>: o card mostra a sua melhor jogada da partida, como \"Triple kill aos 18:22\" ou um Barão roubado."],
+    ["⭐","<b>Nota da ciência</b>: no fim da partida, dê de 1 a 5 estrelas pra ciência. A média aparece no card da ciência e sincroniza com a sala."],
+    ["🔗","<b>Perfil no site</b>: em Histórico, o botão <b>Meu perfil no site</b> copia um link com o seu placar e as ciências que você mais jogou."],
+    ["📚","<b>Biblioteca no site</b>: todas as ciências com runas, build e a ideia, pra mostrar pros amigos antes de instalarem."],
+  ]},
+  { id:"2026-12-18b", date:"18 de dezembro", items:[
+    ["⚔️","<b>Counters também no app</b>: na seleção de campeões, um painel no canto do app mostra a sua ciência, o botão de importar e os counters do inimigo da sua rota. Depois de escolher o seu campeão, mostra quem vence o confronto."],
+  ]},
   { id:"2026-12-18a", date:"18 de dezembro", items:[
     ["🧪","<b>Janelinha na seleção de campeões</b>: ao lado do LoL aparece a sua ciência com o botão de importar a build, sem precisar abrir o app."],
     ["⚔️","<b>Counters</b>: a janelinha mostra quem vence o inimigo da sua rota (dados do op.gg), marcando os campeões que você não tem."],
@@ -4119,7 +4294,7 @@ const G = {
   key(){ const n=String(S.myName||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
     return n ? n.replace(/[^a-z0-9_-]/g,"_").slice(0,18) : ""; },
   sharedPayload(){ const subs=S.subs||{};
-    return JSON.stringify({ v:2, likes:S.likes||{}, cm:S.comments||{}, cu:{list:S.custom.filter(c=>!c.ap).map(cleanC), del:S.customDel||{}},
+    return JSON.stringify({ v:2, likes:S.likes||{}, st:S.stars||{}, cm:S.comments||{}, cu:{list:S.custom.filter(c=>!c.ap).map(cleanC), del:S.customDel||{}},
       sub:S.custom.filter(c=>subs[c.id]).map(c=>({...cleanC(c), by:c.by||meName()})).slice(0,50),
       ...(STAFF?{lib:libRecs()}:{}) }); },
   minePayload(){
@@ -4138,7 +4313,7 @@ const G = {
         let o; try{ o=JSON.parse(v && v.dados || "null"); }catch(e){ continue; } if(!o || typeof o!=="object") continue;
         if(key.startsWith("c/")) continue;
         if(key.startsWith("m/")) libIn.push(...libList(o.lib));
-        if(key.startsWith("m/") && key!=="m/"+S.gid){ const a=mergeLikes(o.likes), c2=mergeComments(o.cm); ch = a||c2||ch;
+        if(key.startsWith("m/") && key!=="m/"+S.gid){ const a=mergeLikes(o.likes), c2=mergeComments(o.cm), s2=mergeStars(o.st); ch = a||c2||s2||ch;
           (Array.isArray(o.sub)?o.sub:[]).slice(0,50).forEach(x=>{ const c=sanitizeCustom(x); if(c && (!pend[c.id] || pend[c.id].ts<c.ts)) pend[c.id]=c; }); }
         else if(key==="m/"+S.gid && !this.sentShared){ const d=mergeCustoms(o.cu); ch = d||ch; } // reinstalou: volta as suas
         else if(k && key==="p/"+k){ ch = this.mergeMine(o) || ch; }

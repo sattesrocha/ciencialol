@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biblioteca de ciências – Ciência LOL</title>
+<meta name="description" content="Todas as ciências do Ciência LOL: builds fora do meta pro League of Legends, com runas, itens e a ideia de cada uma.">
+<link rel="canonical" href="https://sattesrocha.github.io/ciencialol/biblioteca.html">
+<meta property="og:title" content="Biblioteca de ciências – Ciência LOL"><meta property="og:description" content="Builds fora do meta pro LoL, com runas, itens e a ideia de cada uma.">
+<meta property="og:image" content="https://sattesrocha.github.io/ciencialol/site/og-natal.jpg"><meta name="theme-color" content="#0b1020">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#070d1a;--panel:#0f1b2e;--panel2:#13223a;--line:#1f3352;--line2:#2b4569;--fg:#d6dfec;--muted:#8fa0b8;--dim:#5d6f89;--gold:#c8aa6e;--gold2:#f0e6d2;--teal:#0ac8b9;--green:#6fcf73;--red:#eb6e6e;--display:"Cinzel",Georgia,serif;--body:"Inter",system-ui,"Segoe UI",sans-serif;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);line-height:1.55;background-image:radial-gradient(1100px 600px at 85% -10%,rgba(10,200,185,.10),transparent 60%),radial-gradient(900px 500px at -10% 10%,rgba(200,170,110,.10),transparent 60%);min-height:100vh}
+a{color:var(--gold)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px 60px}
+.top{display:flex;align-items:center;justify-content:space-between;padding:18px 0;gap:14px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--gold2);font-family:var(--display);font-size:20px}
+.brand svg{width:38px;height:38px}
+.top nav{display:flex;gap:18px;flex-wrap:wrap}.top nav a{color:var(--muted);text-decoration:none;font-weight:600}.top nav a:hover,.top nav a.on{color:var(--gold2)}
+h1{font-family:var(--display);color:var(--gold2);font-size:clamp(30px,5vw,46px);margin:18px 0 6px;letter-spacing:.5px}
+.lead{color:var(--muted);margin:0 0 22px;max-width:720px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:10px;border:1px solid var(--line2);background:var(--panel2);color:var(--gold2);font-weight:700;text-decoration:none;cursor:pointer;font-size:15px}
+.btn.gold{background:linear-gradient(180deg,#f0d9a6,#c8aa6e 55%,#9c7a3c);color:#1a1206;border-color:#f0e0b8}
+.ic{width:56px;height:56px;border-radius:10px;border:1px solid var(--gold);background:#0b1424 center/cover;flex:none}
+.muted{color:var(--muted)}
+footer{color:var(--dim);font-size:14px;text-align:center;margin-top:50px}
+</style>
+<style>
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+.bar input{flex:1;min-width:220px;padding:12px 14px;border-radius:10px;border:1px solid var(--line2);background:var(--panel);color:var(--fg);font:inherit}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chips button{padding:8px 12px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);color:var(--muted);font-weight:600;cursor:pointer;font:inherit;font-size:14px}
+.chips button.on{border-color:var(--gold);color:var(--gold2);background:#c8aa6e22}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;padding:16px;cursor:pointer;transition:.15s}
+.card:hover{border-color:var(--gold)}.card.open{grid-column:1/-1;cursor:default;border-color:var(--gold)}
+.ch{display:flex;gap:12px;align-items:center}.ch h3{margin:0;font-family:var(--display);color:var(--gold2);font-size:19px;line-height:1.2}
+.ch .icons{display:flex;gap:4px}
+.role{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--teal);margin-right:8px}
+.idea{color:var(--muted);margin:10px 0 0;font-size:14.5px}
+.card:not(.open) .idea{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.det{display:none;margin-top:14px;gap:18px;grid-template-columns:1fr 1fr}.card.open .det{display:grid}
+.det h4{margin:0 0 6px;color:var(--gold);font-size:13px;letter-spacing:1px;text-transform:uppercase}
+.det ol{margin:0;padding-left:20px}.det li{margin:2px 0}
+.cta{margin-top:30px;padding:22px;border:1px solid var(--line2);border-radius:14px;background:var(--panel);display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+@media(max-width:640px){.det{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+<header class="top">
+  <a class="brand" href="./"><svg viewBox="0 0 84 84" aria-hidden="true"><rect x="2" y="2" width="80" height="80" rx="18" fill="#0f1b2e" stroke="#c8aa6e" stroke-width="3"/><path d="M34 18h16M37 18v16L22 60a5 5 0 0 0 4.4 7.5h31.2A5 5 0 0 0 62 60L47 34V18" fill="none" stroke="#c8aa6e" stroke-width="3.5" stroke-linejoin="round"/><path d="M29 50h26l6 10.5a3 3 0 0 1-2.6 4.5H25.6a3 3 0 0 1-2.6-4.5z" fill="#0ac8b9"/><circle cx="40" cy="56" r="2.6" fill="#f0e6d2"/><circle cx="47" cy="52" r="1.8" fill="#f0e6d2"/></svg><b>Ciência LOL</b></a>
+  <nav><a href="./">Início</a><a href="biblioteca.html" data-p="biblioteca">Biblioteca</a><a href="perfil.html" data-p="perfil">Perfil</a><a href="./#baixar">Baixar</a></nav>
+</header>
+
+<h1>Biblioteca de ciências</h1>
+<p class="lead">Todas as builds fora do meta que a roleta do Ciência LOL sorteia. Clique numa ciência pra ver runas, itens e a ideia. No app, a build vai pro LoL com um clique.</p>
+<div class="bar"><input id="q" placeholder="Buscar campeão, ciência ou item…" aria-label="Buscar"><div class="chips" id="roles"></div></div>
+<div class="grid" id="grid"></div>
+<div class="cta"><div><b style="color:var(--gold2);font-size:18px">Quer jogar essas ciências com os amigos?</b><div class="muted">Grátis, pra Windows 10 e 11. Sorteia, importa a build e marca se deu certo.</div></div><a class="btn gold" href="./#baixar">⬇ Baixar o Ciência LOL</a></div>
+<footer>Ciência LOL · feito por Felipe Rocha · <a href="https://www.instagram.com/vinylol1/" rel="noopener">ciências do @vinylol1</a></footer>
+</div>
+<script src="ui/data.js"></script>
+<script>
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let DD="15.24.1", DDMAP={};
+const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+async function ddInit(){ try{ const v=await (await fetch("https://ddragon.leagueoflegends.com/api/versions.json")).json(); if(v&&v[0]) DD=v[0];
+  for(const lang of ["pt_BR","en_US"]){ const j=await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${DD}/data/${lang}/champion.json`)).json();
+    Object.values(j.data).forEach(c=>{ DDMAP[norm(c.name)]=c.id; DDMAP[norm(c.id)]=c.id; }); } }catch(e){} }
+const champIcon=n=>{ const id=DDMAP[norm(n)]||String(n||"").replace(/[^A-Za-z]/g,""); return `https://ddragon.leagueoflegends.com/cdn/${DD}/img/champion/${id}.png`; };
+document.querySelectorAll(".top nav a[data-p]").forEach(a=>{ if(location.pathname.includes(a.dataset.p)) a.classList.add("on"); });
+
+const ROLES=[["all","Todas"],["top","Topo"],["jungle","Selva"],["mid","Meio"],["adc","Atirador"],["sup","Suporte"],["duo","Duo"]];
+let role="all", openId=location.hash.slice(1);
+const LIST=window.CIENCIAS_BASE||[];
+function render(){
+  const q=norm(document.getElementById("q").value);
+  const items=LIST.filter(c=>(role==="all"||c.roles.includes(role)) && (!q || norm([c.nome,c.champ,c.champ2,c.runas,c.ideia,...(c.build||[])].join(" ")).includes(q)));
+  document.getElementById("roles").innerHTML=ROLES.map(([k,v])=>`<button data-r="${k}" class="${role===k?"on":""}">${v}</button>`).join("");
+  document.querySelectorAll("#roles button").forEach(b=>b.onclick=()=>{ role=b.dataset.r; render(); });
+  document.getElementById("grid").innerHTML=items.length? items.map(c=>`<article class="card${openId===c.id?" open":""}" id="${esc(c.id)}" data-id="${esc(c.id)}">
+    <div class="ch"><div class="icons"><div class="ic" style="background-image:url('${champIcon(c.champ)}')"></div>${c.champ2?`<div class="ic" style="background-image:url('${champIcon(c.champ2)}')"></div>`:""}</div>
+      <div><div>${c.roles.map(r=>`<span class="role">${(ROLES.find(x=>x[0]===r)||[r,r])[1]}</span>`).join("")}</div><h3>${esc(c.nome)}</h3><div class="muted" style="font-size:14px">${esc([c.champ,c.champ2].filter(Boolean).join(" + "))}</div></div></div>
+    <p class="idea">${esc(c.ideia)}</p>
+    <div class="det"><div><h4>Runas</h4><div>${esc(c.runas)}</div>${(c.posts||[]).length?`<h4 style="margin-top:14px">Vídeo e post</h4>${c.posts.map(p=>`<a href="https://www.instagram.com/${esc(p)}/" rel="noopener" target="_blank">${p.startsWith("reel")?"🎬 Vídeo":"🖼️ Post"} no Instagram</a>`).join("<br>")}`:""}</div>
+      <div><h4>Build</h4><ol>${(c.build||[]).map(b=>`<li>${esc(b)}</li>`).join("")}</ol></div></div>
+  </article>`).join("") : `<p class="muted">Nenhuma ciência encontrada.</p>`;
+  document.querySelectorAll(".card").forEach(el=>el.onclick=e=>{ if(e.target.closest("a")) return; const id=el.dataset.id; openId = openId===id ? "" : id; history.replaceState(null,"",openId?"#"+openId:location.pathname); render(); });
+}
+document.getElementById("q").oninput=render;
+render(); ddInit().then(render);
+if(openId) setTimeout(()=>{ const el=document.getElementById(openId); if(el) el.scrollIntoView({block:"center"}); },300);
+</script></body></html>

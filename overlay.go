@@ -89,11 +89,20 @@ type ldAll struct {
 		GameMode string  `json:"gameMode"`
 	} `json:"gameData"`
 	Events struct {
-		Events []struct {
-			EventName string  `json:"EventName"`
-			EventTime float64 `json:"EventTime"`
-		} `json:"Events"`
+		Events []ldEvent `json:"Events"`
 	} `json:"events"`
+}
+
+type ldEvent struct {
+	EventName  string   `json:"EventName"`
+	EventTime  float64  `json:"EventTime"`
+	KillerName string   `json:"KillerName"`
+	KillStreak int      `json:"KillStreak"`
+	Stolen     any      `json:"Stolen"` // "True"/"False" (texto) no jogo
+	Acer       string   `json:"Acer"`
+	Recipient  string   `json:"Recipient"`
+	DragonType string   `json:"DragonType"`
+	Assisters  []string `json:"Assisters"`
 }
 
 // a partida começou de verdade (os campeões entraram no mapa): o jogo registra o evento GameStart.
@@ -656,6 +665,7 @@ func overlayInit(dir string) {
 		_ = json.Unmarshal(b, &o.cfg)
 	}
 	go o.loop()
+	go postgame.loop()
 }
 
 func (o *overlayApp) config() ovConfig {
