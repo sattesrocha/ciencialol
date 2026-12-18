@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Perfil – Ciência LOL</title>
-<meta name="description" content="Placar de cientista no Ciência LOL: ciências jogadas, vitórias e notas.">
+<meta name="description" content="Perfil de cientista no Ciência LOL: placar, ciências mais jogadas e melhor momento.">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://sattesrocha.github.io/ciencialol/perfil.html">
 <meta name="theme-color" content="#0b1020">
 <meta property="og:type" content="website"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="Ciência LOL">
-<meta property="og:title" content="Perfil – Ciência LOL"><meta property="og:description" content="Placar de cientista no Ciência LOL: ciências jogadas, vitórias e notas.">
-<meta property="og:image" content="https://sattesrocha.github.io/ciencialol/site/og-natal.jpg">
+<meta property="og:url" content="https://sattesrocha.github.io/ciencialol/perfil.html"><meta property="og:title" content="Perfil – Ciência LOL"><meta property="og:description" content="Perfil de cientista no Ciência LOL: placar, ciências mais jogadas e melhor momento.">
+<meta property="og:image" content="https://sattesrocha.github.io/ciencialol/site/og-natal.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://sattesrocha.github.io/ciencialol/site/og-natal.jpg">
-<meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;500;600;700&display=swap">
 <style>
@@ -119,23 +120,29 @@ footer p{margin:6px 0;max-width:780px}
   .btn{width:100%;justify-content:center}
 }
 @media (prefers-reduced-motion:reduce){ html{scroll-behavior:auto} }
-</style>
-<style>
-.pagehead{padding:36px 0 8px}
-.phero{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
-.phero .av{width:96px;height:96px;border-radius:18px;border:1px solid var(--gold3);background:var(--panel) center/cover}
-.phero h1{font-size:clamp(34px,5vw,52px);margin:6px 0 4px}
-.pstats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:30px 0 0}
-.pstats .feat b{display:block;font-size:30px;color:var(--gold2);font-family:var(--display);line-height:1.2;margin-top:6px;white-space:nowrap}
-.pstats .feat small{font-size:12.5px;letter-spacing:1.6px;text-transform:uppercase;color:var(--gold)}
+
+/* página */
+.top nav a.on{color:var(--gold2)}
+.page{padding:28px 0 72px}
+.page h1{font-size:clamp(34px,5vw,52px);margin:10px 0 12px}
+.cicon{width:56px;height:56px;border-radius:12px;border:1px solid var(--gold3);background:#0b1424 center/cover;flex:none}
+.phead{display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.phead .cicon{width:104px;height:104px;border-radius:20px;border-color:var(--gold)}
+.phead h1{margin:0 0 4px}
+.pstats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:30px 0 10px}
+.pst{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.pst small{display:block;color:var(--gold);font-size:12px;letter-spacing:1.4px;text-transform:uppercase;font-weight:700}
+.pst b{display:block;font-size:30px;color:var(--gold2);margin-top:4px;white-space:nowrap}
+.pst b.sm{font-size:22px}
 .w{color:#6fcf73!important}.l{color:#eb6e6e!important}
-.rows{display:grid;gap:10px}
-.row{display:flex;align-items:center;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 18px}
-.row .av{width:48px;height:48px;border-radius:10px;border:1px solid var(--gold3);background:var(--panel2) center/cover;flex:none}
-.row .n{flex:1}.row .n b{color:var(--gold2);font-size:16.5px}.row .n div{color:var(--muted);font-size:14px}
-.row .wl{font-weight:700;white-space:nowrap}.stars{color:#f0c040;letter-spacing:1px}
-.psec{padding:44px 0;border-top:1px solid rgba(31,51,82,.6);margin-top:40px}
+.prow{display:flex;align-items:center;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px}
+.prow .cicon{width:46px;height:46px}.prow .n{flex:1}.prow .n b{color:var(--gold2);font-size:16px}.prow .n div{color:var(--muted);font-size:14px}
+.prow .wl{font-weight:700;white-space:nowrap}
+.stars{color:#f0c040;letter-spacing:1px}
+.page h2{font-size:clamp(22px,3vw,28px);margin:40px 0 16px}
 @media (max-width:900px){.pstats{grid-template-columns:1fr 1fr}}
+@media (max-width:600px){.pstats{grid-template-columns:1fr}}
+
 </style>
 </head>
 <body>
@@ -145,9 +152,12 @@ footer p{margin:6px 0;max-width:780px}
       <svg viewBox="0 0 84 84" aria-hidden="true"><rect x="2" y="2" width="80" height="80" rx="18" fill="#0f1b2e" stroke="#c8aa6e" stroke-width="3"/><path d="M34 18h16M37 18v16L22 60a5 5 0 0 0 4.4 7.5h31.2A5 5 0 0 0 62 60L47 34V18" fill="none" stroke="#c8aa6e" stroke-width="3.5" stroke-linejoin="round"/><path d="M29 50h26l6 10.5a3 3 0 0 1-2.6 4.5H25.6a3 3 0 0 1-2.6-4.5z" fill="#0ac8b9"/><circle cx="40" cy="56" r="2.6" fill="#f0e6d2"/><circle cx="47" cy="52" r="1.8" fill="#f0e6d2"/></svg>
       <b>Ciência LOL</b>
     </a>
-    <nav><a href="./#sobre">Sobre</a><a href="./#recursos">Recursos</a><a href="biblioteca.html">Biblioteca</a><a href="perfil.html" style="color:var(--gold2)">Perfil</a><a href="./#baixar">Baixar</a></nav>
+    <nav><a href="./#sobre">Sobre</a><a href="./#recursos">Recursos</a><a href="biblioteca.html">Biblioteca</a><a href="perfil.html">Perfil</a><a href="./#baixar">Baixar</a></nav>
   </header>
-  <div id="box"></div>
+  <main class="page">
+    <div id="box"></div>
+
+  </main>
 </div>
 <footer>
   <div class="wrap">
@@ -179,39 +189,36 @@ footer p{margin:6px 0;max-width:780px}
 </script>
 <script>
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
-</script>
-<script>
 let DD="15.24.1", DDMAP={};
+const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
 async function ddInit(){ try{ const v=await (await fetch("https://ddragon.leagueoflegends.com/api/versions.json")).json(); if(v&&v[0]) DD=v[0];
   for(const lang of ["pt_BR","en_US"]){ const j=await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${DD}/data/${lang}/champion.json`)).json();
     Object.values(j.data).forEach(c=>{ DDMAP[norm(c.name)]=c.id; DDMAP[norm(c.id)]=c.id; }); } }catch(e){} }
 const champIcon=n=>{ const id=DDMAP[norm(n)]||String(n||"").replace(/[^A-Za-z]/g,""); return `https://ddragon.leagueoflegends.com/cdn/${DD}/img/champion/${id}.png`; };
-function decode(h){ try{ const b=h.replace(/-/g,"+").replace(/_/g,"/"); const bin=atob(b+"===".slice((b.length+3)%4)); return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)))); }catch(e){ return null; } }
+document.querySelectorAll(".top nav a").forEach(a=>{ const h=a.getAttribute("href"); if(!h.includes("#") && location.pathname.endsWith(h)) a.classList.add("on"); });
+function decode(h){ try{ const b=h.replace(/-/g,"+").replace(/_/g,"/"); const bin=atob(b+"===".slice((b.length+3)%4)); const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0)); return JSON.parse(new TextDecoder().decode(bytes)); }catch(e){ return null; } }
 function render(){
-  const m=location.hash.match(/p=([A-Za-z0-9_-]+)/), p=m&&decode(m[1]), box=document.getElementById("box");
-  if(!p||typeof p!=="object"){ box.innerHTML=`<div class="pagehead"><span class="kicker">👤 Perfil</span><h1>Seu perfil</h1>
-    <p class="sub">No <b>Ciência LOL</b>, vá em <b>Histórico</b> e aperte <b>Meu perfil no site</b>. O link copiado mostra o seu placar pra quem você mandar.</p>
-    <div class="cta"><a class="btn gold" href="./#baixar">Baixar o Ciência LOL</a><a class="btn ghost" href="biblioteca.html">Ver a biblioteca</a></div></div>`; return; }
-  const n=x=>Math.max(0,+x||0), w=n(p.w), l=n(p.l), tot=w+l, fav=(p.top||[])[0];
-  const kda=p.kg?[p.k,p.d,p.a].map(x=>(n(x)/p.kg).toFixed(1).replace(".",",")).join(" / "):"—";
+  const m=location.hash.match(/p=([A-Za-z0-9_-]+)/); const p=m&&decode(m[1]); const box=document.getElementById("box");
+  if(!p || typeof p!=="object"){ box.innerHTML=`<span class="kicker">👤 Perfil</span><h1>Seu perfil de cientista</h1><p class="sub">Placar, ciências mais jogadas e o melhor momento, num link pra mandar pros amigos.</p>
+    <div class="steps"><div class="step"><h4>Abra o app</h4><p>No Ciência LOL, vá na aba Histórico.</p></div><div class="step"><h4>Copie o link</h4><p>Aperte <b style="color:var(--gold2)">🔗 Meu perfil no site</b>.</p></div><div class="step"><h4>Mande pros amigos</h4><p>O link abre esta página com o seu placar de agora.</p></div></div>
+    <div class="cta" style="margin-top:30px"><a class="btn gold" href="./#baixar">⬇ Baixar o Ciência LOL</a><a class="btn ghost" href="biblioteca.html">📚 Ver a biblioteca</a></div>`; return; }
+  const n=x=>Math.max(0,+x||0), w=n(p.w), l=n(p.l), tot=w+l, wr=tot?Math.round(w*100/tot):0;
   document.title=`${p.n||"Jogador"} – Ciência LOL`;
-  box.innerHTML=`<div class="pagehead"><div class="phero">${fav?`<div class="av" style="background-image:url('${champIcon(fav.c)}')"></div>`:""}
-      <div><span class="kicker">👤 Perfil de cientista</span><h1>${esc(p.n||"Jogador")}</h1><div style="color:var(--muted)">Cientista desde ${p.since?new Date(p.since).toLocaleDateString("pt-BR",{month:"long",year:"numeric"}):"sempre"}${p.at?` · atualizado em ${new Date(p.at).toLocaleDateString("pt-BR")}`:""}</div></div></div>
-    <div class="pstats">
-      <div class="feat"><small>Ciências jogadas</small><b>${n(p.g)}</b></div>
-      <div class="feat"><small>Deram certo</small><b class="w">${w}</b></div>
-      <div class="feat"><small>Deram errado</small><b class="l">${l}</b></div>
-      <div class="feat"><small>Taxa de acerto</small><b>${tot?Math.round(w*100/tot)+"%":"—"}</b></div>
-      <div class="feat"><small>K/D/A médio</small><b style="font-size:24px">${kda}</b></div>
-      <div class="feat"><small>Notas dadas</small><b>${n(p.ns)}</b></div></div></div>
-    ${(p.top||[]).length?`<div class="psec"><h2>Ciências mais jogadas</h2><div class="rows">${p.top.map(t=>`<div class="row"><div class="av" style="background-image:url('${champIcon(t.c)}')"></div>
-      <div class="n"><b>${esc(t.t)}</b><div>${esc(t.c)}${t.s?` · <span class="stars">${"★".repeat(Math.min(5,n(t.s)))}${"☆".repeat(5-Math.min(5,n(t.s)))}</span>`:""}</div></div>
-      <div class="wl"><span class="w">${n(t.w)}V</span> <span class="l">${n(t.l)}D</span></div></div>`).join("")}</div></div>`:""}
-    ${p.bm?`<div class="psec"><h2>Melhor momento</h2><div class="row"><div class="n"><b>${esc(p.bm)}</b></div></div></div>`:""}
-    <div class="psec final"><h2>Bora testar umas ciências?</h2><div class="cta"><a class="btn gold" href="./#baixar">Baixar o Ciência LOL</a><a class="btn ghost" href="biblioteca.html">Ver a biblioteca</a></div></div>`;
+  const fav=(p.top||[])[0];
+  const f1=v=>v.toFixed(1).replace(".",",");
+  const kda=p.kg? `${f1(n(p.k)/p.kg)} / ${f1(n(p.d)/p.kg)} / ${f1(n(p.a)/p.kg)}` : "—";
+  const stars=s=>`<span class="stars">${"★".repeat(Math.min(5,n(s)))}${"☆".repeat(5-Math.min(5,n(s)))}</span>`;
+  box.innerHTML=`<span class="kicker">👤 Perfil de cientista</span>
+    <div class="phead">${fav?`<div class="cicon" style="background-image:url('${champIcon(fav.c)}')"></div>`:""}<div><h1>${esc(p.n||"Jogador")}</h1>
+      <div style="color:var(--muted)">Cientista desde ${p.since?new Date(p.since).toLocaleDateString("pt-BR",{month:"long",year:"numeric"}):"sempre"}${p.at?` · atualizado em ${new Date(p.at).toLocaleDateString("pt-BR")}`:""}</div></div></div>
+    <div class="pstats"><div class="pst"><small>Ciências jogadas</small><b>${n(p.g)}</b></div><div class="pst"><small>Deram certo</small><b class="w">${w}</b></div><div class="pst"><small>Deram errado</small><b class="l">${l}</b></div>
+      <div class="pst"><small>Taxa de acerto</small><b>${tot?wr+"%":"—"}</b></div><div class="pst"><small>K/D/A médio</small><b class="sm">${kda}</b></div><div class="pst"><small>Notas dadas</small><b>${n(p.ns)}</b></div></div>
+    ${(p.top||[]).length?`<h2>Ciências mais jogadas</h2>${p.top.map(t=>`<div class="prow"><div class="cicon" style="background-image:url('${champIcon(t.c)}')"></div><div class="n"><b>${esc(t.t)}</b><div>${esc(t.c)}${t.s?` · ${stars(t.s)}`:""}</div></div><div class="wl"><span class="w">${n(t.w)}V</span> <span class="l">${n(t.l)}D</span></div></div>`).join("")}`:""}
+    ${p.bm?`<h2>Melhor momento</h2><div class="prow"><div style="font-size:26px">⚡</div><div class="n"><b>${esc(p.bm)}</b></div></div>`:""}
+    <div class="cta" style="margin-top:34px"><a class="btn gold" href="./#baixar">⬇ Baixar o Ciência LOL</a><a class="btn ghost" href="biblioteca.html">📚 Biblioteca de ciências</a></div>`;
 }
-addEventListener("hashchange",render); render(); ddInit().then(render);
+window.addEventListener("hashchange", render); render(); ddInit().then(render);
+
 </script>
 </body>
 </html>

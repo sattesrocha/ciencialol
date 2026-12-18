@@ -570,3 +570,43 @@ func parseCounters(v any, pos string) *opggCtr {
 	}
 	return ct
 }
+
+// maior counter de um campeão numa rota (pro card do sorteio). Guarda por 6 h.
+var ctrCache = struct {
+	sync.Mutex
+	m map[string]ctrCached
+}{m: map[string]ctrCached{}}
+
+type ctrCached struct {
+	c  *selCounter
+	at time.Time
+}
+
+func champCounter(name, id, pos string) (*selCounter, error) {
+	if lcuPosToOpgg[pos] != "" {
+		pos = lcuPosToOpgg[pos]
+	}
+	if opggPosNames[pos] == nil {
+		return nil, errors.New("rota sem counter")
+	}
+	k := strings.ToLower(id + "|" + pos)
+	ctrCache.Lock()
+	if v, ok := ctrCache.m[k]; ok && time.Since(v.at) < 6*time.Hour {
+		ctrCache.Unlock()
+		return v.c, nil
+	}
+	ctrCache.Unlock()
+	ct, err := opggCounters(name, id, pos)
+	if err != nil {
+		return nil, err
+	}
+	var best *selCounter
+	if len(ct.Weak) > 0 {
+		b := ct.Weak[0]
+		best = &b
+	}
+	ctrCache.Lock()
+	ctrCache.m[k] = ctrCached{best, time.Now()}
+	ctrCache.Unlock()
+	return best, nil
+}

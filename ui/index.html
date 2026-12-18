@@ -757,6 +757,9 @@ a.lnk{color:var(--gold);cursor:pointer;text-decoration:underline}
 .pg-stars button{font-size:30px;line-height:1;background:none;border:0;color:#5a5446;cursor:pointer;padding:2px;transition:transform .1s}
 .pg-stars button.on{color:#f0c040}.pg-stars button:hover{transform:scale(1.15)}
 .pg-card{width:100%;border-radius:12px;display:block;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.ctrline{display:flex;align-items:center;gap:6px;font-size:13px;margin:8px 0 2px;color:var(--text)}
+.ctrline .icon.xs{width:22px;height:22px;min-width:22px;font-size:10px;border-radius:5px;border-width:1px;box-shadow:none}
+.ctrline b{color:#eb6e6e}.ctrline .ctrwr{color:var(--muted)}
 .toast{white-space:pre-line;max-width:min(680px,90vw);text-align:center;position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--panel2);border:1px solid var(--gold3);padding:11px 18px;border-radius:11px;opacity:0;transition:.25s;z-index:99;pointer-events:none;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .toast.on{opacity:1;transform:translateX(-50%)}
 .note{font-size:12px;color:var(--dim);margin-top:16px;line-height:1.5}
@@ -2031,6 +2034,25 @@ function runeWarn(c, champ){
   const ci=cardInfo(c, champ), txt = ci.runas && ci.runas!=="—" ? ci.runas : "";
   return `<div class="runewarn" title="O Importar pro LoL não consegue montar as runas dessa build">⚠️ <b>Runas não vêm prontas</b>: ${txt ? `monte na mão (${esc(txt)})` : "escolha as runas na mão no LoL"}</div>`;
 }
+// ---- maior counter do campeão sorteado, na rota dele (op.gg) ----
+const CTR={};
+function ctrPos(c,p){ if(c.duo) return p.part===2?"sup":"adc"; const r=["top","jungle","mid","adc","sup"]; return r.includes(p.role)?p.role:(c.roles||[]).find(x=>r.includes(x))||""; }
+function ctrHtml(k){ const v=CTR[k];
+  if(v===undefined || v==="…") return `<span class="muted">⚔️ Procurando o maior counter…</span>`;
+  if(!v) return "";
+  const nm=(CHAMP_BY_KEY[v.id]||{}).name||v.name;
+  return `⚔️ Maior counter: ${iconDiv(nm,"xs")}<b>${esc(nm)}</b> <span class="ctrwr">ganha ${v.wr}%</span>`; }
+function ctrSlot(c,p,champ){ if(!window.champCounter || !flagOn("counters")) return ""; const pos=ctrPos(c,p); if(!pos) return "";
+  const k=champ+"|"+pos; if(CTR[k]===null) return "";
+  return `<div class="ctrline" data-ctrk="${esc(k)}">${ctrHtml(k)}</div>`; }
+async function ctrFill(){
+  for(const el of document.querySelectorAll("[data-ctrk]")){
+    const k=el.dataset.ctrk; if(CTR[k]!==undefined){ if(CTR[k]!=="…"){ const h=ctrHtml(k); if(!h) el.remove(); else if(el.innerHTML!==h) el.innerHTML=h; } continue; }
+    CTR[k]="…"; const [champ,pos]=k.split("|");
+    window.champCounter(champ, cid(champ), pos).then(v=>{ CTR[k]=v&&v.id?v:null; }).catch(()=>{ CTR[k]=null; }).finally(()=>ctrFill());
+  }
+}
+setInterval(()=>{ if(document.querySelector("[data-ctrk]")) ctrFill(); }, 1500);
 function resultCard(p,i){
   const c = byId(p.id); if(!c) return "";
   if(c.manual) return manualCard(p,i,c);
@@ -2047,6 +2069,7 @@ function resultCard(p,i){
       <div class="chips">${ci.build.slice(0,8).map((b,k)=>`<span class="chip"><b>${k+1}</b>${esc(b)}</span>`).join("")}</div>`; })()}
       ${isFlb(c)?`<p class="ideia flbcred">🎮 Guia de <b>${esc(c.flb.author||"?")}</b> no FunLeagueBuilds${c.flb.patch?" · patch "+esc(c.flb.patch):""}</p>`:`<p class="ideia">${esc(c.ideia)}</p>`}
       ${runeWarn(c, champ)}
+      ${ctrSlot(c, p, champ)}
       <div class="ractions">
         ${isFlb(c)?`<button class="btn sm gold" data-open="${esc(c.flb.url)}">🎮 Abrir guia ↗</button>`:c.posts[0]?`<button class="btn sm gold" data-embed="${esc(c.posts[0])}" data-cid="${esc(c.id)}">▶ Ver post</button>`:""}
         <button class="btn sm" data-detail="${esc(c.id)}">Detalhes</button>
@@ -4072,6 +4095,9 @@ $("#admSave").onclick=async()=>{
 /* ============ NOVIDADES ============ */
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
+  { id:"2026-12-18d", date:"18 de dezembro", items:[
+    ["⚔️","<b>Maior counter no sorteio</b>: cada card sorteado mostra o campeão que mais ganha do seu na rota (op.gg), pra cada um já saber de quem fugir."],
+  ]},
   { id:"2026-12-18c", date:"18 de dezembro", items:[
     ["🏁","<b>Card da partida</b>: quando a partida acaba, o app monta um card com a ciência, o resultado, KDA, farm, dano, ouro, visão e itens. Dá pra copiar e colar no Discord ou no WhatsApp, ou salvar a imagem."],
     ["⚡","<b>Melhor momento</b>: o card mostra a sua melhor jogada da partida, como \"Triple kill aos 18:22\" ou um Barão roubado."],

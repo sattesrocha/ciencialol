@@ -171,6 +171,7 @@ func main() {
 	if roomSecret != "" {
 		w.Init("window.__RS=" + strconv.Quote(roomSecret) + ";")
 	}
+	bindAsync(w, "champCounter", func(a []string) (any, error) { return champCounter(arg(a, 0), arg(a, 1), arg(a, 2)) })
 	bindAsync(w, "opggChampBuild", func(a []string) (any, error) { return opggChampBuild(arg(a, 0), arg(a, 1), arg(a, 2)) })
 	bindAsync(w, "flbGuides", func(a []string) (any, error) { return flbGuides(dir, arg(a, 0) == "true") })
 	bindAsync(w, "flbGuide", func(a []string) (any, error) { return flbGuide(arg(a, 0)) })
