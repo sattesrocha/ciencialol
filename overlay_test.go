@@ -235,7 +235,11 @@ func TestOverlayRender(t *testing.T) {
 				opaque++
 			}
 		}
-		if opaque == 0 || opaque > len(img.Pix)/4/2 {
+		limit := len(img.Pix) / 4 / 2
+		if f.Loading { // na tela de carregamento os 10 cards cobrem os do LoL
+			limit = len(img.Pix) / 4 * 6 / 10
+		}
+		if opaque == 0 || opaque > limit {
 			t.Fatalf("%s: %d pixels visíveis (esperado só os painéis)", name, opaque)
 		}
 		if dir != "" {

@@ -427,10 +427,12 @@ func (c *ovCanvas) fit(str string, size float64, bold bool, w int) string {
 const (
 	lsPitch = 296.0 / 1080 // distância entre os centros dos cards
 	lsOffX  = -5.0 / 1080  // o card do meio fica 5 px à esquerda do centro
-	lsBoxW  = 247.0 / 1080 // quase a largura do card (255)
-	lsTop1  = 146.0 / 1080 // caixa da fileira de cima: de 146 a 390 (o nome da skin fica em ~398)
-	lsTop2  = 669.0 / 1080 // fileira de baixo: de 669 a 913 (nome da skin em ~941)
-	lsBoxH  = 244.0 / 1080
+	// o card do LoL tem 255×465 (fileira de cima de 65 a 530, de baixo de 588 a 1052) com moldura
+	// dourada; o nosso card ocupa a parte de dentro da moldura, como na Blitz
+	lsBoxW = 243.0 / 1080
+	lsTop1 = 76.0 / 1080
+	lsTop2 = 599.0 / 1080
+	lsBoxH = 449.0 / 1080
 )
 
 var posOrder = map[string]int{"Topo": 0, "Selva": 1, "Meio": 2, "Atirador": 3, "Suporte": 4}
@@ -553,10 +555,42 @@ func (c *ovCanvas) drawLoadingBox(x, y, w, h int, p ovPlayer, edge color.NRGBA, 
 	if strong {
 		bw = math.Max(2, 2.5*c.s)
 	}
-	c.fadeBox(x, y, w, h, 7*c.s, color.NRGBA{2, 8, 16, 238}, edge, bw, .28)
+	if !strong {
+		edge = color.NRGBA{90, 74, 40, 255}
+		bw = math.Max(1, 1.5*c.s)
+	}
+	c.box(x, y, w, h, 5*c.s, bw, color.NRGBA{5, 11, 19, 252}, edge)
+	in := int(math.Ceil(bw))
 	cx := x + w/2
 	pad := c.px(12)
-	yy := y + c.px(84) // a parte de cima é só o degradê sobre a arte
+	// arte do campeão em cima, escurecendo pra baixo
+	imgH := int(float64(h) * .40)
+	art := p.tile
+	if art == nil {
+		art = p.icon
+	}
+	if art != nil {
+		c.picture(art, x+in, y+in, w-2*in, imgH, 4*c.s, edge, 0, int(float64(imgH)*.5))
+	}
+	// nick por cima da arte; campeão e rota embaixo
+	name, sub := p.Name, p.Champ
+	if name == "" {
+		name, sub = p.Champ, ""
+	}
+	if p.Pos != "" {
+		sub = strings.TrimPrefix(sub+" · "+p.Pos, " · ")
+	}
+	ncol := ovTitle
+	if p.Me {
+		ncol = ovGold
+	}
+	c.textCenter(cx, y+imgH-c.px(8), c.fit(name, 17, true, w-2*pad), 17, ncol, true)
+	if sub != "" {
+		c.textCenter(cx, y+imgH+c.px(14), c.fit(sub, 12.5, false, w-2*pad), 12.5, ovDim, false)
+	}
+	sep := color.NRGBA{120, 90, 40, 110}
+	c.box(x+pad*2, y+imgH+c.px(26), w-4*pad, int(math.Max(1, c.s)), 0, 0, sep, sep)
+	yy := y + imgH + c.px(56)
 	// elo grande, na cor do elo
 	tier, rest := p.Rank, ""
 	if i := strings.IndexByte(p.Rank, ' '); i > 0 {
@@ -630,6 +664,14 @@ func (c *ovCanvas) drawLoadingBox(x, y, w, h int, p ovPlayer, edge color.NRGBA, 
 	}
 	// números grandes: com o campeão e KDA
 	by := y + h - c.px(58)
+	if p.KDA != "" { // K/D/A médio das últimas partidas, no espaço do meio
+		ky := by - c.px(52)
+		t1, t2 := "K/D/A médio  ", strings.ReplaceAll(p.KDA, "/", " / ")
+		tw := c.textW(t1, 11.5, false) + c.textW(t2, 13, true)
+		xx := cx - tw/2
+		xx += c.text(xx, ky, t1, 11.5, ovDim, false)
+		c.text(xx, ky, t2, 13, ovBody, true)
+	}
 	half := (w - 2*pad) / 2
 	lx, rx := x+pad+half/2, x+pad+half+half/2
 	c.textCenter(lx, by-c.px(20), "COM ELE", 10.5, ovDim, false)
