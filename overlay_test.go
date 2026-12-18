@@ -411,3 +411,27 @@ func TestOverlayIntroFrames(t *testing.T) {
 		t.Fatalf("escurecimento no fim: %v", v)
 	}
 }
+
+func TestOverlayLoadingPartial(t *testing.T) {
+	ps := demoPlayers()[:5] // só o seu time chegou
+	_, _, panels := renderOverlayHits(ovFrame{W: 1920, H: 1080, Players: ps, Loading: true, ScoutOpen: true})
+	if _, ok := panels["scout"]; ok {
+		t.Fatal("não pode mostrar o painel grande na tela de carregamento")
+	}
+	img := renderOverlay(ovFrame{W: 1920, H: 1080, Players: ps, Loading: true, ScoutOpen: true})
+	top, bot := 0, 0
+	for y := 0; y < 1080; y++ {
+		for x := 0; x < 1920; x += 4 {
+			if img.Pix[img.PixOffset(x, y)+3] > 0 {
+				if y < 540 {
+					top++
+				} else {
+					bot++
+				}
+			}
+		}
+	}
+	if top == 0 || bot != 0 {
+		t.Fatalf("fileira de cima %d, de baixo %d", top, bot)
+	}
+}

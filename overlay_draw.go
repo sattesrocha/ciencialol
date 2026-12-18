@@ -252,16 +252,7 @@ func renderOverlayHits(f ovFrame) (*image.RGBA, []ovHit, map[string]image.Rectan
 	}
 	c := &ovCanvas{img: image.NewRGBA(image.Rect(0, 0, f.W, f.H)), s: float64(f.H) / 1080, panels: map[string]image.Rectangle{}}
 	if f.Loading {
-		if c.drawLoadingCards(f) {
-			return c.img, c.hits, c.panels
-		}
-		if len(f.Players) > 0 {
-			if f.ScoutOpen {
-				c.drawScout(f)
-			} else {
-				c.tab(f, "scout", -2, 0, int(0.06*float64(f.H)), "Partida")
-			}
-		}
+		c.drawLoadingCards(f) // só as caixas em cima dos cards do LoL (nunca o painel grande)
 		return c.img, c.hits, c.panels
 	}
 	top := int(0.065 * float64(f.H))
@@ -462,14 +453,16 @@ func (c *ovCanvas) drawLoadingCards(f ovFrame) bool {
 			them = append(them, p)
 		}
 	}
-	if len(mine) != 5 || len(them) != 5 {
-		return false
-	}
 	sortByPos(mine)
 	sortByPos(them)
+	drew := false
 	H := float64(f.H)
 	w, h := int(lsBoxW*H), int(lsBoxH*H)
 	for row, list := range [][]ovPlayer{mine, them} {
+		if len(list) != 5 { // fileira incompleta (ainda chegando, ou outro modo): não dá pra saber o card
+			continue
+		}
+		drew = true
 		top := int(lsTop1 * H)
 		if row == 1 {
 			top = int(lsTop2 * H)
@@ -489,7 +482,7 @@ func (c *ovCanvas) drawLoadingCards(f ovFrame) bool {
 			c.drawStats(x, top+c.px(24), w, top+h, p)
 		}
 	}
-	return true
+	return drew
 }
 
 func (c *ovCanvas) pillW(str string, size float64) int { return c.textW(str, size, true) + 2*c.px(7) }

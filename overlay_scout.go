@@ -557,6 +557,8 @@ func champSelectSeats(c *lcuConn, mePuuid string) []ovSeat {
 	return out
 }
 
+var lastSideNote int
+
 func gameSeats(c *lcuConn, mePuuid string) ([]ovSeat, error) {
 	var ss struct {
 		GameData struct {
@@ -597,6 +599,10 @@ func gameSeats(c *lcuConn, mePuuid string) ([]ovSeat, error) {
 	}
 	for i := range out {
 		out[i].Ally = myTeam != 0 && out[i].Team == myTeam
+	}
+	if myTeam != 0 && lastSideNote != myTeam {
+		lastSideNote = myTeam
+		diag("overlay: seu time está no lado %s", map[int]string{100: "azul", 200: "vermelho"}[myTeam])
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Ally && !out[j].Ally })
 	return out, nil

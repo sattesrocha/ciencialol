@@ -363,6 +363,7 @@ type overlayApp struct {
 	paintMu   sync.Mutex
 	wake      chan struct{}
 	introDone bool        // já tocou a animação de entrada nesta partida
+	seenLive  bool        // a partida já começou (o jogo respondeu com o tempo andando)
 	introBusy bool        // tocando agora
 	isNatal   func() bool // tema de Natal ligado (neve na animação)
 }
@@ -388,6 +389,9 @@ func (o *overlayApp) playIntro(gw ovGameWin) {
 		t := float64(time.Since(t0).Milliseconds())
 		if t > introMS {
 			return
+		}
+		if g, ok := ovGameWindow(); !ok || !g.Front {
+			return // saiu do jogo: para a animação na hora
 		}
 		img := renderIntro(t, r.Dx(), r.Dy(), s, natal)
 		ovIntroFrame(gw.X+r.Min.X, gw.Y+r.Min.Y, img, uint8(introVeil(t)*255))
@@ -650,7 +654,7 @@ func (o *overlayApp) setConfig(c ovConfig) ovConfig {
 func (o *overlayApp) reset() {
 	o.mu.Lock()
 	o.gameKey, o.scoutUser, o.avg, o.avgDone, o.skills, o.skillsOn = "", 0, ovAvg{}, false, nil, false
-	o.introDone = false
+	o.introDone, o.seenLive = false, false
 	o.mu.Unlock()
 }
 
@@ -712,6 +716,19 @@ func (o *overlayApp) step() time.Duration {
 		o.mu.Unlock()
 	}
 	d, err := liveData()
+	if err == nil && d.GameData.GameTime >= 1 {
+		o.mu.Lock()
+		o.seenLive = true
+		o.mu.Unlock()
+	}
+	o.mu.Lock()
+	seen := o.seenLive
+	o.mu.Unlock()
+	if seen && (err != nil || d.GameData.GameTime < 1) {
+		// a partida já começou e o jogo demorou a responder: não é tela de carregamento,
+		// só pula este passo (nada de animação nem caixas no meio do jogo)
+		return time.Second
+	}
 	loading := err != nil || d.GameData.GameTime < 1
 	// animação de entrada, uma vez por partida, assim que a tela de carregamento aparece
 	if loading && cfg.Loading && gw.Front {
