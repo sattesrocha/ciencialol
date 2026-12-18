@@ -397,7 +397,7 @@ func TestOverlayDragFullPath(t *testing.T) {
 func TestOverlayIntroFrames(t *testing.T) {
 	r := introRect(1920, 1080)
 	for _, ms := range []float64{0, 300, 900, 1500, 2050, 2600, 3400} {
-		img := renderIntro(ms, r.Dx(), r.Dy(), 1, false)
+		img := renderIntro(ms, r.Dx(), r.Dy(), 1, false, "analisando a partida")
 		if img == nil {
 			t.Fatal("sem quadro")
 		}
@@ -466,4 +466,25 @@ func TestOverlayLoadingRowsBySide(t *testing.T) {
 	ps2 := demoPlayers()
 	ps2 = append(ps2[:1], ps2[2:]...) // tira o da selva do lado azul
 	_, _, _ = renderOverlayHits(ovFrame{W: 1920, H: 1080, Players: ps2, Loading: true})
+}
+
+func TestOverlayGameStartAndIntroClock(t *testing.T) {
+	var d ldAll
+	_ = json.Unmarshal([]byte(`{"gameData":{"gameTime":12.5},"events":{"Events":[]}}`), &d)
+	if d.started() {
+		t.Fatal("tela de carregamento (relógio andando, sem GameStart) não é partida")
+	}
+	_ = json.Unmarshal([]byte(`{"gameData":{"gameTime":3.1},"events":{"Events":[{"EventID":0,"EventName":"GameStart","EventTime":0.03}]}}`), &d)
+	if !d.started() {
+		t.Fatal("com GameStart a partida começou")
+	}
+	if introClock(1000) != 1000 || introClock(introHoldAt+1000) != introHoldAt || introClock(introTotal) != introMS {
+		t.Fatal("relógio da animação")
+	}
+	if spacedUpper("bom jogo") != "B O M   J O G O" {
+		t.Fatal(spacedUpper("bom jogo"))
+	}
+	if introVeil(introClock(introHoldAt+2000)) < .99 {
+		t.Fatal("parada no meio deveria estar com a tela escura")
+	}
 }

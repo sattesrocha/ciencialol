@@ -84,6 +84,23 @@ type ldAll struct {
 		GameTime float64 `json:"gameTime"`
 		GameMode string  `json:"gameMode"`
 	} `json:"gameData"`
+	Events struct {
+		Events []struct {
+			EventName string  `json:"EventName"`
+			EventTime float64 `json:"EventTime"`
+		} `json:"Events"`
+	} `json:"events"`
+}
+
+// a partida começou de verdade (os campeões entraram no mapa): o jogo registra o evento GameStart.
+// Na tela de carregamento o jogo já responde e até o relógio anda, mas esse evento ainda não existe.
+func (d *ldAll) started() bool {
+	for _, e := range d.Events.Events {
+		if e.EventName == "GameStart" {
+			return true
+		}
+	}
+	return false
 }
 
 var ldClient = &http.Client{Timeout: 900 * time.Millisecond, Transport: &http.Transport{
@@ -363,13 +380,14 @@ type overlayApp struct {
 	paintMu   sync.Mutex
 	wake      chan struct{}
 	introDone bool        // já tocou a animação de entrada nesta partida
+	introGG   bool        // já tocou a do começo da partida ("bom jogo")
 	seenLive  bool        // a partida já começou (o jogo respondeu com o tempo andando)
 	introBusy bool        // tocando agora
 	isNatal   func() bool // tema de Natal ligado (neve na animação)
 }
 
 // animação de entrada: escurece a tela, toca ~3,4 s e libera o overlay
-func (o *overlayApp) playIntro(gw ovGameWin) {
+func (o *overlayApp) playIntro(gw ovGameWin, hint string) {
 	defer func() {
 		if r := recover(); r != nil {
 			diag("overlay: animação parou por erro: %v", r)
@@ -386,16 +404,17 @@ func (o *overlayApp) playIntro(gw ovGameWin) {
 	ovIntroVeil(gw, renderVeil(gw.W, gw.H))
 	t0 := time.Now()
 	for {
-		t := float64(time.Since(t0).Milliseconds())
-		if t > introMS {
+		real := float64(time.Since(t0).Milliseconds())
+		if real > introTotal {
 			return
 		}
+		t := introClock(real)
 		if g, ok := ovGameWindow(); !ok || !g.Front {
 			return // saiu do jogo: para a animação na hora
 		}
-		img := renderIntro(t, r.Dx(), r.Dy(), s, natal)
+		img := renderIntro(t, r.Dx(), r.Dy(), s, natal, hint)
 		ovIntroFrame(gw.X+r.Min.X, gw.Y+r.Min.Y, img, uint8(introVeil(t)*255))
-		if d := 30*time.Millisecond - time.Since(t0.Add(time.Duration(t)*time.Millisecond)); d > 0 {
+		if d := 30*time.Millisecond - time.Since(t0.Add(time.Duration(real)*time.Millisecond)); d > 0 {
 			time.Sleep(d)
 		}
 	}
@@ -654,7 +673,7 @@ func (o *overlayApp) setConfig(c ovConfig) ovConfig {
 func (o *overlayApp) reset() {
 	o.mu.Lock()
 	o.gameKey, o.scoutUser, o.avg, o.avgDone, o.skills, o.skillsOn = "", 0, ovAvg{}, false, nil, false
-	o.introDone, o.seenLive = false, false
+	o.introDone, o.introGG, o.seenLive = false, false, false
 	o.mu.Unlock()
 }
 
@@ -716,33 +735,42 @@ func (o *overlayApp) step() time.Duration {
 		o.mu.Unlock()
 	}
 	d, err := liveData()
-	if err == nil && d.GameData.GameTime > 0 {
-		o.mu.Lock()
-		o.seenLive = true
-		o.mu.Unlock()
-	}
 	o.mu.Lock()
 	seen := o.seenLive
 	o.mu.Unlock()
-	if seen && (err != nil || d.GameData.GameTime <= 0) {
+	justStarted := false
+	if err == nil && d.started() && !seen {
+		o.mu.Lock()
+		o.seenLive = true
+		o.mu.Unlock()
+		seen = true
+		justStarted = d.GameData.GameTime < 25 // começou agora (não é o app aberto no meio da partida)
+	}
+	if seen && (err != nil || !d.started()) {
 		// a partida já começou e o jogo demorou a responder: não é tela de carregamento,
 		// só pula este passo (nada de animação nem caixas no meio do jogo)
 		return time.Second
 	}
-	// carregando: o jogo ainda não responde (ou responde com o relógio parado no zero).
-	// Assim que o relógio anda (os campeões entraram no mapa), é partida.
-	loading := err != nil || d.GameData.GameTime <= 0
-	// animação de entrada, uma vez por partida, assim que a tela de carregamento aparece
-	if loading && cfg.Loading && gw.Front {
+	// carregando até o jogo registrar o início da partida
+	loading := err != nil || !d.started()
+	// animação: no começo da tela de carregamento ("analisando a partida") e quando a partida
+	// começa ("bom jogo"), uma vez cada por partida
+	if cfg.Loading && gw.Front {
 		o.mu.Lock()
-		start := !o.introDone
-		if start {
-			o.introDone, o.introBusy = true, true
+		hint := ""
+		switch {
+		case loading && !o.introDone:
+			o.introDone, hint = true, "analisando a partida"
+		case !loading && justStarted && !o.introGG:
+			o.introDone, o.introGG, hint = true, true, "bom jogo"
+		}
+		if hint != "" {
+			o.introBusy = true
 		}
 		o.mu.Unlock()
-		if start {
+		if hint != "" {
 			o.hide()
-			go o.playIntro(gw)
+			go o.playIntro(gw, hint)
 		}
 	}
 	o.mu.Lock()

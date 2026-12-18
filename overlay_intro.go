@@ -14,6 +14,7 @@ import (
 	"image/png"
 	"math"
 	"math/rand"
+	"strings"
 	"sync"
 
 	xdraw "golang.org/x/image/draw"
@@ -22,7 +23,23 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-const introMS = 3400.0
+const (
+	introMS     = 3400.0 // animação "corrida"
+	introHoldAt = 2400.0 // aqui tudo já apareceu: segura parado...
+	introHold   = 2500.0 // ...por mais este tempo antes de sumir
+	introTotal  = introMS + introHold
+)
+
+// tempo real (ms) → tempo da animação: entra no ritmo normal, fica parada um tempo, depois some
+func introClock(real float64) float64 {
+	switch {
+	case real < introHoldAt:
+		return real
+	case real < introHoldAt+introHold:
+		return introHoldAt
+	}
+	return real - introHold
+}
 
 var (
 	introOnce  sync.Once
@@ -212,7 +229,7 @@ var (
 )
 
 // quadro da animação no instante t (ms), do tamanho w×h (a região do meio da tela)
-func renderIntro(t float64, w, h int, s float64, natal bool) *image.RGBA {
+func renderIntro(t float64, w, h int, s float64, natal bool, hint string) *image.RGBA {
 	introAssets()
 	c := &introCanvas{img: image.NewRGBA(image.Rect(0, 0, w, h)), s: s}
 	x := t / introMS
@@ -371,12 +388,17 @@ func renderIntro(t float64, w, h int, s float64, natal bool) *image.RGBA {
 			}
 		}
 	}
-	// "ANALISANDO A PARTIDA"
+	// texto de baixo ("analisando a partida" no carregamento, "bom jogo" no começo da partida)
 	if p := seg(t, 1900, 400); p > 0 {
-		hf := ovFace(13*s, false)
-		txt := "A N A L I S A N D O   A   P A R T I D A"
+		size, col := 13.0, color.NRGBA{160, 155, 140, 255}
+		var hf font.Face = ovFace(size*s, false)
+		if len([]rune(hint)) <= 12 { // saudação curta ("bom jogo"): maior e dourada
+			size, col = 24, color.NRGBA{226, 200, 144, 255}
+			hf = cinzel(size * s)
+		}
+		txt := spacedUpper(hint)
 		hw := textWidth(hf, txt)
-		c.glyph(hf, cx-hw/2, ty+33*s*2.3+26*s, txt, color.NRGBA{160, 155, 140, 255}, p*wrap)
+		c.glyphW(hf, cx-hw/2, ty+33*s*2.3+(size+13)*s, txt, col, p*wrap, map[bool]float64{true: 1.2 * s, false: 0}[size > 13])
 	}
 	return c.img
 }
@@ -403,4 +425,13 @@ func introRect(w, h int) image.Rectangle {
 	iw, ih := int(760*s), int(640*s)
 	x, y := w/2-iw/2, h/2-ih/2-int(20*s)
 	return image.Rect(x, y, x+iw, y+ih)
+}
+
+// "bom jogo" → "B O M   J O G O"
+func spacedUpper(s string) string {
+	var out []string
+	for _, word := range strings.Fields(strings.ToUpper(s)) {
+		out = append(out, strings.Join(strings.Split(word, ""), " "))
+	}
+	return strings.Join(out, "   ")
 }
