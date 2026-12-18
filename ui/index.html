@@ -2041,7 +2041,8 @@ function ctrHtml(k){ const v=CTR[k];
   if(v===undefined || v==="…") return `<span class="muted">⚔️ Procurando o maior counter…</span>`;
   if(!v) return "";
   const nm=(CHAMP_BY_KEY[v.id]||{}).name||v.name;
-  return `⚔️ Maior counter: ${iconDiv(nm,"xs")}<b>${esc(nm)}</b> <span class="ctrwr">ganha ${v.wr}%</span>`; }
+  const lane={top:"no topo",jungle:"na selva",mid:"no meio",adc:"no atirador",sup:"no suporte"}[k.split("|")[1]]||"";
+  return `⚔️ Maior counter ${lane}: ${iconDiv(nm,"xs")}<b>${esc(nm)}</b> <span class="ctrwr">ganha ${v.wr}%</span>`; }
 function ctrSlot(c,p,champ){ if(!window.champCounter || !flagOn("counters")) return ""; const pos=ctrPos(c,p); if(!pos) return "";
   const k=champ+"|"+pos; if(CTR[k]===null) return "";
   return `<div class="ctrline" data-ctrk="${esc(k)}">${ctrHtml(k)}</div>`; }
@@ -4096,7 +4097,7 @@ $("#admSave").onclick=async()=>{
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
   { id:"2026-12-18d", date:"18 de dezembro", items:[
-    ["⚔️","<b>Maior counter no sorteio</b>: cada card sorteado mostra o campeão que mais ganha do seu na rota (op.gg), pra cada um já saber de quem fugir."],
+    ["⚔️","<b>Maior counter no sorteio</b>: cada card sorteado mostra o campeão que mais ganha do seu na rota sorteada (op.gg), pra cada um já saber de quem fugir."],
   ]},
   { id:"2026-12-18c", date:"18 de dezembro", items:[
     ["🏁","<b>Card da partida</b>: quando a partida acaba, o app monta um card com a ciência, o resultado, KDA, farm, dano, ouro, visão e itens. Dá pra copiar e colar no Discord ou no WhatsApp, ou salvar a imagem."],
