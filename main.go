@@ -69,6 +69,7 @@ func main() {
 	lcuLogInit(dir)
 	remoteInit(dir)
 	overlayInit(dir)
+	overlay.isNatal = func() bool { _, xm, _ := themePrefs(statePath); return xm }
 	// se o programa der erro e fechar, guarda o motivo e avisa (em vez de sumir sem explicação)
 	defer func() {
 		if r := recover(); r != nil {

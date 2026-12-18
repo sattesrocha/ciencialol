@@ -95,6 +95,8 @@ type ovGameWin struct {
 var (
 	ovHwnd     uintptr // desenho (deixa todo clique passar)
 	ovDragHwnd uintptr // painel sendo arrastado
+	ovVeilHwnd uintptr // animação de entrada: escurecimento da tela
+	ovIntHwnd  uintptr // animação de entrada: logo e título
 	ovOnce     sync.Once
 	ovCmds     = make(chan func(), 4)
 )
@@ -163,6 +165,12 @@ func ovStart() bool {
 				uintptr(unsafe.Pointer(cls)), uintptr(unsafe.Pointer(ovUTF16("Ciência LOL arraste"))), wsPopup,
 				0, 0, 1, 1, 0, 0, inst, 0)
 			ovDragHwnd = hd
+			mk := func(title string) uintptr {
+				h, _, _ := pOvCreateWindowExW.Call(wsExLayered|wsExTransparent|wsExTopmost|wsExToolWindow|wsExNoActivate,
+					uintptr(unsafe.Pointer(cls)), uintptr(unsafe.Pointer(ovUTF16(title))), wsPopup, 0, 0, 1, 1, 0, 0, inst, 0)
+				return h
+			}
+			ovVeilHwnd, ovIntHwnd = mk("Ciência LOL entrada"), mk("Ciência LOL logo")
 			go ovMouseWatch()
 			close(ready)
 			var m ovMsg
@@ -232,6 +240,36 @@ func ovDragHide() {
 		return
 	}
 	ovRun(func() { pOvShowWindow.Call(ovDragHwnd, 0) })
+}
+
+// ---- animação de entrada ----
+
+func ovIntroVeil(gw ovGameWin, img *image.RGBA) {
+	if !ovStart() || ovVeilHwnd == 0 {
+		return
+	}
+	ovRun(func() { ovPaintA(ovVeilHwnd, gw, img, 0) })
+}
+
+func ovIntroFrame(x, y int, img *image.RGBA, veil uint8) {
+	if ovIntHwnd == 0 {
+		return
+	}
+	ovRun(func() {
+		blend := [4]byte{0, 0, veil, 1}
+		pOvUpdateLayeredWindow.Call(ovVeilHwnd, 0, 0, 0, 0, 0, 0, uintptr(unsafe.Pointer(&blend)), 2) // só a transparência
+		ovPaintA(ovIntHwnd, ovGameWin{X: x, Y: y}, img, 255)
+	})
+}
+
+func ovIntroHide() {
+	if ovIntHwnd == 0 {
+		return
+	}
+	ovRun(func() {
+		pOvShowWindow.Call(ovIntHwnd, 0)
+		pOvShowWindow.Call(ovVeilHwnd, 0)
+	})
 }
 
 func ovHide() {
@@ -336,7 +374,9 @@ func ovSurface(hwnd, screen uintptr, w, h int) *ovSurf {
 	return sf
 }
 
-func ovPaint(hwnd uintptr, gw ovGameWin, img *image.RGBA) {
+func ovPaint(hwnd uintptr, gw ovGameWin, img *image.RGBA) { ovPaintA(hwnd, gw, img, 255) }
+
+func ovPaintA(hwnd uintptr, gw ovGameWin, img *image.RGBA, alpha uint8) {
 	w, h := img.Bounds().Dx(), img.Bounds().Dy()
 	screen, _, _ := pOvGetDC.Call(0)
 	if screen == 0 {
@@ -360,7 +400,7 @@ func ovPaint(hwnd uintptr, gw ovGameWin, img *image.RGBA) {
 	pt := ovPoint{int32(gw.X), int32(gw.Y)}
 	sz := ovSize{int32(w), int32(h)}
 	var zero ovPoint
-	blend := [4]byte{0, 0, 255, 1} // AC_SRC_OVER, 0, opacidade total, AC_SRC_ALPHA
+	blend := [4]byte{0, 0, alpha, 1} // AC_SRC_OVER, 0, opacidade da janela, AC_SRC_ALPHA
 	r, _, e := pOvUpdateLayeredWindow.Call(hwnd, screen, uintptr(unsafe.Pointer(&pt)), uintptr(unsafe.Pointer(&sz)), mem,
 		uintptr(unsafe.Pointer(&zero)), 0, uintptr(unsafe.Pointer(&blend)), 2) // ULW_ALPHA
 	if r == 0 {

@@ -16,3 +16,7 @@ func ovHide()                                            {}
 func ovDragShow(x, y int, img *image.RGBA) {}
 func ovDragMove(x, y int)                  {}
 func ovDragHide()                          {}
+
+func ovIntroVeil(gw ovGameWin, img *image.RGBA)          {}
+func ovIntroFrame(x, y int, img *image.RGBA, veil uint8) {}
+func ovIntroHide()                                       {}

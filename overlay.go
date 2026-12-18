@@ -362,6 +362,39 @@ type overlayApp struct {
 	dragAt    time.Time
 	paintMu   sync.Mutex
 	wake      chan struct{}
+	introDone bool        // já tocou a animação de entrada nesta partida
+	introBusy bool        // tocando agora
+	isNatal   func() bool // tema de Natal ligado (neve na animação)
+}
+
+// animação de entrada: escurece a tela, toca ~3,4 s e libera o overlay
+func (o *overlayApp) playIntro(gw ovGameWin) {
+	defer func() {
+		if r := recover(); r != nil {
+			diag("overlay: animação parou por erro: %v", r)
+		}
+		ovIntroHide()
+		o.mu.Lock()
+		o.introBusy, o.lastSig = false, ""
+		o.mu.Unlock()
+		o.poke()
+	}()
+	natal := o.isNatal != nil && o.isNatal()
+	r := introRect(gw.W, gw.H)
+	s := float64(gw.H) / 1080
+	ovIntroVeil(gw, renderVeil(gw.W, gw.H))
+	t0 := time.Now()
+	for {
+		t := float64(time.Since(t0).Milliseconds())
+		if t > introMS {
+			return
+		}
+		img := renderIntro(t, r.Dx(), r.Dy(), s, natal)
+		ovIntroFrame(gw.X+r.Min.X, gw.Y+r.Min.Y, img, uint8(introVeil(t)*255))
+		if d := 30*time.Millisecond - time.Since(t0.Add(time.Duration(t)*time.Millisecond)); d > 0 {
+			time.Sleep(d)
+		}
+	}
 }
 
 type ovDrag struct {
@@ -617,6 +650,7 @@ func (o *overlayApp) setConfig(c ovConfig) ovConfig {
 func (o *overlayApp) reset() {
 	o.mu.Lock()
 	o.gameKey, o.scoutUser, o.avg, o.avgDone, o.skills, o.skillsOn = "", 0, ovAvg{}, false, nil, false
+	o.introDone = false
 	o.mu.Unlock()
 }
 
@@ -679,6 +713,25 @@ func (o *overlayApp) step() time.Duration {
 	}
 	d, err := liveData()
 	loading := err != nil || d.GameData.GameTime < 1
+	// animação de entrada, uma vez por partida, assim que a tela de carregamento aparece
+	if loading && cfg.Loading && gw.Front {
+		o.mu.Lock()
+		start := !o.introDone
+		if start {
+			o.introDone, o.introBusy = true, true
+		}
+		o.mu.Unlock()
+		if start {
+			o.hide()
+			go o.playIntro(gw)
+		}
+	}
+	o.mu.Lock()
+	busy := o.introBusy
+	o.mu.Unlock()
+	if busy {
+		return 80 * time.Millisecond
+	}
 	var f ovFrame
 	f.W, f.H = gw.W, gw.H
 	f.MinMetrics, f.MinItems = cfg.MinMetrics, cfg.MinItems

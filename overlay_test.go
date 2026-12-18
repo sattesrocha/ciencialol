@@ -390,3 +390,24 @@ func TestOverlayDragFullPath(t *testing.T) {
 		}
 	}
 }
+
+func TestOverlayIntroFrames(t *testing.T) {
+	r := introRect(1920, 1080)
+	for _, ms := range []float64{0, 300, 900, 1500, 2050, 2600, 3400} {
+		img := renderIntro(ms, r.Dx(), r.Dy(), 1, false)
+		if img == nil {
+			t.Fatal("sem quadro")
+		}
+		if dir := os.Getenv("OVPNG"); dir != "" {
+			fh, _ := os.Create(filepath.Join(dir, "intro-"+strings.TrimSuffix(strings.TrimSuffix(fmtDec(ms, 0), ","), ".")+".png"))
+			_ = png.Encode(fh, img)
+			fh.Close()
+		}
+	}
+	if v := introVeil(1700); v < .99 {
+		t.Fatalf("escurecimento no meio: %v", v)
+	}
+	if v := introVeil(introMS); v > .01 {
+		t.Fatalf("escurecimento no fim: %v", v)
+	}
+}
