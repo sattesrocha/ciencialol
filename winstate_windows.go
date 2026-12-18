@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -66,6 +67,17 @@ func focusWindow(h uintptr) {
 
 func init() {
 	extraBinds = append(extraBinds, func(w webview2.WebView) {
+		// janelinha da seleção → "Abrir o sorteio no app"
+		champsel.uiToast = func(msg string) {
+			b, _ := json.Marshal(msg)
+			w.Dispatch(func() { w.Eval("try{toast(" + string(b) + ",12000)}catch(e){}") })
+		}
+		champsel.openApp = func() {
+			w.Dispatch(func() {
+				focusWindow(uintptr(w.Window()))
+				w.Eval(`(function(){var b=document.querySelector('.nav button[data-v="sorteio"]');if(b)b.click();})()`)
+			})
+		}
 		{
 			logStep("janela: binds")
 			w.Bind("focusApp", func() (ok bool) {

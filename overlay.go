@@ -32,6 +32,10 @@ type ovConfig struct {
 	// painéis minimizados (clicando no "–" do próprio painel)
 	MinMetrics bool `json:"minMetrics"`
 	MinItems   bool `json:"minItems"`
+	// seleção de campeões: janelinha ao lado do cliente, importar ao travar, lembrete de importar
+	Sel          bool `json:"sel"`
+	ImportOnLock bool `json:"importOnLock"`
+	Remind       bool `json:"remind"`
 	// posição escolhida arrastando (canto de cima à esquerda, em fração da tela); vazio = padrão
 	Pos map[string][2]float64 `json:"pos,omitempty"`
 }
@@ -647,7 +651,7 @@ var overlay = &overlayApp{wake: make(chan struct{}, 1)}
 func overlayInit(dir string) {
 	o := overlay
 	o.path = filepath.Join(dir, "overlay.json")
-	o.cfg = ovConfig{On: true, Loading: true, Metrics: true, Items: true, Skills: true}
+	o.cfg = ovConfig{On: true, Loading: true, Metrics: true, Items: true, Skills: true, Sel: true, ImportOnLock: true, Remind: true}
 	if b, err := os.ReadFile(o.path); err == nil {
 		_ = json.Unmarshal(b, &o.cfg)
 	}
@@ -705,6 +709,17 @@ func (o *overlayApp) step() time.Duration {
 	ph, err := lcuPhase()
 	if err == nil && cfg.On && cfg.Loading {
 		scout.step(ph) // seleção de campeões e partida: busca os jogadores (também pro app)
+	}
+	if err != nil {
+		ph = ""
+	}
+	champsel.step(ph, cfg) // janelinha da seleção (vale mesmo com o overlay do jogo desligado)
+	if ph == "ChampSelect" && cfg.Sel {
+		o.hide()
+		if o.gameKey != "" {
+			o.reset()
+		}
+		return time.Second
 	}
 	if !cfg.On || !(cfg.Loading || cfg.Metrics || cfg.Items || cfg.Skills) {
 		o.hide()

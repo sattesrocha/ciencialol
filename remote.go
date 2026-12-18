@@ -152,27 +152,28 @@ type rmConfig struct {
 }
 
 type remoteApp struct {
-	mu        sync.RWMutex
-	retired   bool // outra janela do Ciência LOL assumiu: esta para de agir e de avisar
-	path      string
-	cfg       rmConfig
-	conn      *lcuConn
-	view      rmView
-	champs    []rmChamp // do LoL (quando aberto)
-	ddVer     string    // versão do Data Dragon (o app manda): nomes e ícones mesmo com o LoL fechado
-	ddChamps  []rmChamp
-	logs      []string
-	acted     map[int]time.Time
-	told      map[int]int // ação → campeão já avisado
-	diagAt    time.Time
-	diagTurn  int
-	diagPhase string
-	lastPhase string
-	ciencia   *rmCiencia
-	imported  bool
-	srv       *http.Server
-	loopOn    bool
-	fails     map[string][]time.Time // tentativas com token errado por IP
+	mu         sync.RWMutex
+	retired    bool // outra janela do Ciência LOL assumiu: esta para de agir e de avisar
+	path       string
+	cfg        rmConfig
+	conn       *lcuConn
+	view       rmView
+	champs     []rmChamp // do LoL (quando aberto)
+	ddVer      string    // versão do Data Dragon (o app manda): nomes e ícones mesmo com o LoL fechado
+	ddChamps   []rmChamp
+	logs       []string
+	acted      map[int]time.Time
+	told       map[int]int // ação → campeão já avisado
+	diagAt     time.Time
+	diagTurn   int
+	diagPhase  string
+	lastPhase  string
+	ciencia    *rmCiencia
+	imported   bool
+	importBusy bool
+	srv        *http.Server
+	loopOn     bool
+	fails      map[string][]time.Time // tentativas com token errado por IP
 	// avisos pelo ntfy
 	ntfyStop          context.CancelFunc
 	addrStop          context.CancelFunc
@@ -789,7 +790,8 @@ func (r *remoteApp) lock(actionID, champID int) error {
 // travou o campeão da ciência: importa a build sozinho (se ligado)
 func (r *remoteApp) afterPick(champID int) {
 	c := r.getCiencia()
-	if c == nil || c.Key != champID || c.Payload == "" || !r.autoCfg().AutoImport {
+	// mesma opção da janelinha da seleção ("Importar sozinho ao travar")
+	if c == nil || c.Key != champID || c.Payload == "" || !overlay.config().ImportOnLock {
 		return
 	}
 	go func() {
@@ -799,11 +801,30 @@ func (r *remoteApp) afterPick(champID int) {
 	}()
 }
 
+// importando agora / já importada nesta seleção
+func (r *remoteApp) importState() (busy, done bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.importBusy, r.imported
+}
+
 func (r *remoteApp) importCiencia() error {
 	c := r.getCiencia()
 	if c == nil || c.Payload == "" {
 		return errors.New("não tem build da ciência pra importar")
 	}
+	r.mu.Lock()
+	if r.importBusy {
+		r.mu.Unlock()
+		return errors.New("a build já está sendo importada")
+	}
+	r.importBusy = true
+	r.mu.Unlock()
+	defer func() {
+		r.mu.Lock()
+		r.importBusy = false
+		r.mu.Unlock()
+	}()
 	res, err := lcuImport(c.Payload, false)
 	if err != nil {
 		return err
@@ -814,6 +835,7 @@ func (r *remoteApp) importCiencia() error {
 	r.mu.Lock()
 	r.imported = true
 	r.mu.Unlock()
+	champsel.markImported()
 	line := fmt.Sprintf("runas: %s · feitiços: %s · itens: %s", res.Runes, res.Spells, res.Items)
 	r.addLog("Build de " + c.Nome + " no LoL — " + line)
 	r.notify(ntfyMsg{Title: "Build de " + c.Nome + " no LoL ⚡", Message: line, Priority: 2})

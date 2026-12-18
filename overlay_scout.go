@@ -299,6 +299,7 @@ type ovScout struct {
 	phase    string
 	partyAt  time.Time
 	names    map[int]string
+	aliases  map[int]string
 	icons    map[int]image.Image
 	tiles    map[int]image.Image
 	iconGet  map[int]bool
@@ -323,8 +324,21 @@ func (c *lcuConn) getRaw(path string) ([]byte, error) {
 }
 
 func (s *ovScout) ensureIcons(c *lcuConn, list []*ovPlayer) {
+	var ids []int
 	for _, p := range list {
-		id := p.ChampID
+		ids = append(ids, p.ChampID)
+	}
+	s.ensureIconIDs(c, ids)
+}
+
+func (s *ovScout) iconOf(id int) image.Image {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.icons[id]
+}
+
+func (s *ovScout) ensureIconIDs(c *lcuConn, ids []int) {
+	for _, id := range ids {
 		if id <= 0 {
 			continue
 		}
@@ -386,22 +400,31 @@ func (s *ovScout) dropConn() {
 	s.mu.Unlock()
 }
 
-func (s *ovScout) champName(c *lcuConn, id int) string {
+func (s *ovScout) loadNames(c *lcuConn) {
 	s.mu.Lock()
-	if s.names == nil {
-		s.mu.Unlock()
-		names := map[int]string{}
-		var cs []rmChamp
-		if _, err := c.do("GET", "/lol-game-data/assets/v1/champion-summary.json", nil, &cs); err == nil {
-			for _, ch := range cs {
-				names[ch.ID] = ch.Name
-			}
-		}
-		s.mu.Lock()
-		if len(names) > 0 {
-			s.names = names
+	have := s.names != nil
+	s.mu.Unlock()
+	if have || c == nil {
+		return
+	}
+	names, aliases := map[int]string{}, map[int]string{}
+	var cs []rmChamp
+	if _, err := c.do("GET", "/lol-game-data/assets/v1/champion-summary.json", nil, &cs); err == nil {
+		for _, ch := range cs {
+			names[ch.ID] = ch.Name
+			aliases[ch.ID] = ch.Alias
 		}
 	}
+	s.mu.Lock()
+	if len(names) > 0 {
+		s.names, s.aliases = names, aliases
+	}
+	s.mu.Unlock()
+}
+
+func (s *ovScout) champName(c *lcuConn, id int) string {
+	s.loadNames(c)
+	s.mu.Lock()
 	n, ok := s.names[id]
 	s.mu.Unlock()
 	if ok {
@@ -411,6 +434,21 @@ func (s *ovScout) champName(c *lcuConn, id int) string {
 		return ""
 	}
 	return remote.champName(id)
+}
+
+// apelido interno do campeão ("MissFortune"), que o op.gg usa
+func (s *ovScout) aliasOf(c *lcuConn, id int) string {
+	s.loadNames(c)
+	s.mu.Lock()
+	a := s.aliases[id]
+	s.mu.Unlock()
+	if a != "" {
+		return a
+	}
+	if ch := remote.champByID(id); ch != nil {
+		return ch.Alias
+	}
+	return ""
 }
 
 type ovSeat struct {

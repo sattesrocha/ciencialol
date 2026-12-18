@@ -2308,6 +2308,7 @@ const R = {
       // a função só muda quando o próprio jogador escolhe (join/me); o "hb" não desfaz o que o anfitrião definiu
       if(m.type!=="hb") mem.role=role;
       if(typeof m.champ==="string"){ const c=champOf(m.champ), old=mem.champ; mem.champ = c ? c.name : ""; if(old!==mem.champ) setTimeout(()=>digoSync(mem.id)); }
+      if(typeof m.riot==="string" && /^[^#]{1,32}#[^#]{1,8}$/.test(m.riot)) mem.riot=m.riot;
       mem.online=true; mem.seen=Date.now(); delete mem.offSince;
       if(m.type==="join") toast(isNew ? `${name} entrou na sala` : (wasOff ? `${name} voltou pra sala` : `${name} reconectou`));
       this.publish(); renderOnline();
@@ -2344,7 +2345,7 @@ const R = {
   publish(){
     if(this.mode!=="host" || !this.mq) return;
     const st = { v:1, closed:false, away:false, hostTs:Date.now(), code:this.code, kind:this.kind||"ciencia", opts:S.opts,
-      members:this.members.map(m=>({id:m.id,name:m.name,role:m.role,host:!!m.host,online:!!m.online, ready:!!m.champ, ...((S.opts.freeOpen || (S.opts.digo && isDigo(m.name))) && m.champ ? {champ:m.champ} : {})})), draw:null,
+      members:this.members.map(m=>({id:m.id,name:m.name,role:m.role,host:!!m.host,online:!!m.online, ready:!!m.champ, riot:m.host?(MY_RIOT||""):(m.riot||""), ...((S.opts.freeOpen || (S.opts.digo && isDigo(m.name))) && m.champ ? {champ:m.champ} : {})})), draw:null,
       kicked:Object.keys(this.kicked) };
     if(current && current.room===this.code){
       const cs={}; current.picks.forEach(p=>{ const c=byId(p.id); if(c) cs[c.id]=c; });
@@ -2464,7 +2465,7 @@ const R = {
     try{ document.activeElement && document.activeElement.blur(); }catch(e){}
     renderOnline(true);
   },
-  send(msg){ if(!this.mq) return; this.mq.publish(TOPIC(this.code)+"/in", JSON.stringify({...msg, id:this.me.id, name:this.me.name, role:this.me.role, champ:this.me.champ||""}), false); },
+  send(msg){ if(!this.mq) return; this.mq.publish(TOPIC(this.code)+"/in", JSON.stringify({...msg, id:this.me.id, name:this.me.name, role:this.me.role, champ:this.me.champ||"", riot:MY_RIOT||""}), false); },
   // Freedom: meu campeão (o anfitrião guarda; os outros só veem se as escolhas estiverem abertas)
   setMyChamp(name){
     const c=champOf(name), v=c?c.name:""; if(v===(this.me.champ||"")){ renderOnline(true); return; }
@@ -2594,6 +2595,10 @@ function renderRoomList(){
         return `<button class="roomitem${ativa?"":" off"}" data-room="${esc(r.code)}" data-free="${r.open?1:""}" title="${r.open?"Sala sem senha: clique pra entrar":"Sala com senha"}"><b>${r.open?"🔓":"🔒"} ${esc(r.code)}</b><span>👑 ${esc(r.host||"?")}</span><span>${ativa?`${r.n}/5`:"anfitrião fora"}</span><small>${desde?(desde<60?`há ${desde} min`:`há ${Math.floor(desde/60)}h${String(desde%60).padStart(2,"0")}`):""}</small></button>`; }).join("");
   if(box.dataset.h!==html){ box.dataset.h=html; box.innerHTML=html; }
 }
+// Riot ID de quem está no LoL deste PC (vai pra sala pro "Convidar a sala pro LoL")
+let MY_RIOT="";
+async function refreshRiot(){ try{ if(window.lcuWho){ const r=await window.lcuWho(); if(r && r.riot && r.riot!==MY_RIOT){ MY_RIOT=r.riot; if(R.mode==="guest") R.send({type:"me"}); else if(R.mode==="host") R.publish(); } } }catch(e){} }
+setTimeout(refreshRiot, 4000); setInterval(refreshRiot, 60000);
 function renderOnline(force){
   const online = true; // as duas abas são salas online
   $("#localBox").style.display = "none";
@@ -2669,10 +2674,19 @@ function renderOnline(force){
         ${canRole ? `<select class="mrole" data-id="${esc(m.id)}">${roleOptions(m.role)}</select>` : `<span class="rtxt">${roleTxt(m.role)}</span>`}
         ${host ? (m.host ? "<span></span>" : `<button class="kick" data-kick="${esc(m.id)}" title="Remover ${esc(m.name)} da sala">✕</button>`) : ""}</div>${roomFree() ? memberChamp(m, me) : digoRow(m, me)}`; }).join("")}
     ${host?`<p class="note" style="margin:4px 0 8px">👑 Como anfitrião, você muda a função de qualquer um e pode remover alguém com o ✕. Quem fica 30s sem sinal sai sozinho, e todos podem entrar de novo com o código e a senha.</p>`:""}
+    ${R.members.some(m=>m.id!==R.me.id && m.online && m.riot) ? `<button class="btn sm" id="inviteLoL" style="margin-top:6px">🎮 Convidar a sala pro LoL</button>` : ""}
     <button class="btn sm ghost" id="leaveRoom" style="margin-top:6px;color:var(--red)">${host?"Fechar a sala":"Sair da sala"}</button>`;
   const shareTxt = R.pw ? `Sala ${R.code} · senha: ${R.pw}` : R.code;
   $("#copyCode").onclick=()=>{ navigator.clipboard?.writeText(shareTxt).then(()=>toast(R.pw?"Código e senha copiados!":"Código copiado!"),()=>toast(shareTxt)); };
   const sp=$("#showPw"); if(sp) sp.onclick=()=>{ const t=$("#roomPwTxt"); const showing=t.dataset.on==="1"; t.textContent = showing ? "•".repeat(Math.min(R.pw.length,10)) : R.pw; t.dataset.on = showing ? "" : "1"; };
+  const il=$("#inviteLoL"); if(il) il.onclick=async()=>{
+    const list=R.members.filter(m=>m.id!==R.me.id && m.online && m.riot).map(m=>m.riot);
+    if(!window.lcuInvite){ toast("O convite só funciona no programa (.exe)"); return; }
+    il.disabled=true; il.textContent="Convidando…";
+    try{ const r=await window.lcuInvite(JSON.stringify(list)); const n=(r.sent||[]).length, a=(r.already||[]).length, f=(r.failed||[]).length;
+      toast(n ? `🎮 Convite enviado pra ${n} ${n>1?"amigos":"amigo"}`+(a?` · ${a} já no lobby`:"")+(f?` · ${f} não achado${f>1?"s":""}`:"") : a ? "Todo mundo já está no lobby (ou já foi convidado)" : "Não achei ninguém da sala no LoL", 5000);
+    }catch(e){ toast("🎮 "+String(e&&e.message||e), 7000); }
+    il.disabled=false; il.textContent="🎮 Convidar a sala pro LoL"; };
   $("#leaveRoom").onclick=async()=>{ if(await uiConfirm(host?"Fechar a sala pra todo mundo?":"Sair da sala?", {ok:host?"Fechar sala":"Sair", danger:true})) R.leave(); };
   box.querySelectorAll("[data-kick]").forEach(b=>b.onclick=async()=>{ const m=R.members.find(x=>x.id===b.dataset.kick); if(m && await uiConfirm(`Remover ${m.name} da sala?`, {ok:"Remover", danger:true})) R.kick(m.id); });
   const fo=$("#optFreeOpen"); if(fo) fo.onchange=()=>{ S.opts.freeOpen=fo.checked; save(); R.publish(); renderOnline(true); toast(fo.checked?"Picks visíveis: todo mundo vê os campeões":"Surpresa: ninguém vê o campeão dos outros até revelar"); };
@@ -3607,7 +3621,7 @@ async function renderCelular(){
   clearInterval(CEL.t); CEL.t=setInterval(()=>{ if($("#v-celular").classList.contains("on")){ celRefresh(); celScout(); } else clearInterval(CEL.t); }, 1500);
   let inf; try{ inf=await window.remoteInfo(); }catch(e){ $("#celBox").innerHTML=`<div class="empty">Não deu pra abrir: ${esc(e.message||e)}</div>`; return; }
   CEL.inf=inf; const a=inf.view.auto||{};
-  let ov={on:true,loading:true,metrics:true,items:true,skills:true}; try{ if(window.overlayGet) ov=await window.overlayGet(); }catch(e){}
+  let ov={on:true,loading:true,metrics:true,items:true,skills:true,sel:true,importOnLock:true,remind:true}; try{ if(window.overlayGet) ov=await window.overlayGet(); }catch(e){}
   $("#celBox").innerHTML=`<div id="celScout"></div><div class="cel-grid">
     <div>
       <div class="card cel-card"><h3>📱 Controle pelo celular</h3>
@@ -3634,10 +3648,14 @@ async function renderCelular(){
       <label class="opt"><input type="checkbox" data-celk="autoAccept" ${a.autoAccept?"checked":""}><span class="sw"></span><span>Aceitar a partida sozinho<small>Assim que a fila estourar</small></span></label>
       <label class="opt"><input type="checkbox" data-celk="autoSelect" ${a.autoSelect?"checked":""}><span class="sw"></span><span>Banir/escolher sozinho<small>Se você não agir até faltar o tempo abaixo</small></span></label>
       <label class="opt"><input type="checkbox" data-celk="useCiencia" ${a.useCiencia?"checked":""}><span class="sw"></span><span>Campeão da ciência primeiro<small>O da sua carta sorteada vem antes da lista</small></span></label>
-      <label class="opt"><input type="checkbox" data-celk="autoImport" ${a.autoImport?"checked":""}><span class="sw"></span><span>Importar a build ao travar<small>Quando travar o campeão da ciência, a build vai pro LoL</small></span></label>
       <label class="cel-row"><span>Agir quando faltar (segundos)</span><input type="number" min="1" max="60" id="celSec" value="${a.secondsLeft||8}"></label>
       <div class="cel-row" style="display:block"><span>Bans, em ordem de prioridade</span><div class="cel-chips">${(a.banList||[]).map((k,i)=>celChip(k,i,"banList")).join("")||'<span class="note">vazio</span>'}</div><button class="btn sm" data-celadd="banList">+ adicionar ban</button></div>
       <div class="cel-row" style="display:block"><span>Picks, em ordem de prioridade (se pegarem um, vai pro próximo)</span><div class="cel-chips">${(a.pickList||[]).map((k,i)=>celChip(k,i,"pickList")).join("")||'<span class="note">vazio</span>'}</div><button class="btn sm" data-celadd="pickList">+ adicionar pick</button></div>
+    </div>
+    <div class="card cel-card" style="margin-top:16px"><h3>🧪 Seleção de campeões</h3>
+      <label class="opt"><input type="checkbox" data-ovk="sel" ${ov.sel?"checked":""}><span class="sw"></span><span>Janelinha ao lado do LoL<small>Sua ciência, o botão de importar e os counters da sua rota</small></span></label>
+      <label class="opt"><input type="checkbox" data-ovk="importOnLock" ${ov.importOnLock?"checked":""}><span class="sw"></span><span>Importar sozinho ao travar<small>Travou o campeão da ciência, a build vai pro LoL</small></span></label>
+      <label class="opt"><input type="checkbox" data-ovk="remind" ${ov.remind?"checked":""}><span class="sw"></span><span>Lembrete de importar<small>Avisa aqui e no celular quando o tempo está acabando</small></span></label>
     </div>
     <div class="card cel-card" style="margin-top:16px"><h3>🎮 Overlay no jogo</h3>
       <p class="note" style="margin:0 0 8px">Aparece por cima da partida com o LoL no modo Sem bordas.</p>
@@ -3889,6 +3907,13 @@ $("#admSave").onclick=async()=>{
 /* ============ NOVIDADES ============ */
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
+  { id:"2026-12-18a", date:"18 de dezembro", items:[
+    ["🧪","<b>Janelinha na seleção de campeões</b>: ao lado do LoL aparece a sua ciência com o botão de importar a build, sem precisar abrir o app."],
+    ["⚔️","<b>Counters</b>: a janelinha mostra quem vence o inimigo da sua rota (dados do op.gg), marcando os campeões que você não tem."],
+    ["⏳","<b>Lembrete de importar</b>: se o tempo da seleção estiver acabando e a build não foi pro LoL, avisa no app e no celular."],
+    ["⚡","<b>Importar sozinho ao travar</b>: travou o campeão da ciência, a build vai pro LoL."],
+    ["🎮","<b>Convidar a sala pro LoL</b>: um botão na sala chama todo mundo pro seu lobby."],
+  ]},
   { id:"2026-12-17h", date:"17 de dezembro", items:[
     ["🎨","<b>Tela de carregamento nova</b>: como na Blitz, cada card do LoL ganha o card do Ciência LOL por dentro da moldura, com a arte do campeão, o nick, o elo grande na cor do elo, desempenho com o campeão, KDA e as últimas partidas."],
   ]},

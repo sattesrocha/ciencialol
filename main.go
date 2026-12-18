@@ -179,7 +179,21 @@ func main() {
 		bindAsync(w, "peekUpdate", func(a []string) (any, error) { return peekUpdate(), nil })
 	}
 	// importar pro LoL, partidas do cliente e senha mestre das salas
-	bindAsync(w, "lcuImport", func(a []string) (any, error) { return lcuImport(arg(a, 0), arg(a, 1) == "true") })
+	bindAsync(w, "lcuImport", func(a []string) (any, error) {
+		res, err := lcuImport(arg(a, 0), arg(a, 1) == "true")
+		if c := remote.getCiencia(); err == nil && c != nil && c.Payload != "" && c.Payload == arg(a, 0) {
+			champsel.markImported() // a janelinha da seleção mostra "build no LoL"
+		}
+		return res, err
+	})
+	bindAsync(w, "lcuWho", func(a []string) (any, error) { return lcuWho() })
+	bindAsync(w, "lcuInvite", func(a []string) (any, error) {
+		var list []string
+		if err := json.Unmarshal([]byte(arg(a, 0)), &list); err != nil {
+			return nil, errors.New("lista inválida")
+		}
+		return lcuInvite(list)
+	})
 	bindAsync(w, "lcuRecent", func(a []string) (any, error) { return lcuRecent() })
 	bindAsync(w, "lcuMyBuilds", func(a []string) (any, error) { return lcuMyBuilds() })
 	bindAsync(w, "remoteInfo", func(a []string) (any, error) { return remote.info(), nil })

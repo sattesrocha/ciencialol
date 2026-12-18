@@ -20,3 +20,13 @@ func ovDragHide()                          {}
 func ovIntroVeil(gw ovGameWin, img *image.RGBA)          {}
 func ovIntroFrame(x, y int, img *image.RGBA, veil uint8) {}
 func ovIntroHide()                                       {}
+
+type ovClientWin struct {
+	X, Y, W, H       int
+	Front            bool
+	ScreenL, ScreenR int
+}
+
+func ovClientWindow() (ovClientWin, bool) { return ovClientWin{}, false }
+func ovSelShow(x, y int, img *image.RGBA) {}
+func ovSelHide()                          {}
