@@ -2251,6 +2251,9 @@ function countdown(){
 const BROKERS = ["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt","wss://test.mosquitto.org:8081/mqtt","wss://mqtt.eclipseprojects.io:443/mqtt"];
 const TOPIC = code => `ciencialol/v1/${code}`;
 const POST_RX = /^(p|reel)\/[\w-]{5,40}$/;
+// marca do PC do anfitrião na sala: quem criou a sala volta como anfitrião mesmo entrando pelo código
+async function hostTag(code){ if(!S.devId){ S.devId=uid()+uid(); save(); }
+  try{ const b=await crypto.subtle.digest("SHA-256", new TextEncoder().encode(S.devId+"|"+code)); return [...new Uint8Array(b)].slice(0,10).map(x=>x.toString(16).padStart(2,"0")).join(""); }catch(e){ return ""; } }
 const ROOM_TTL = 6*3600e3; // dá pra voltar pra sala por até 6h (no dia seguinte começa limpo)
 const uid = () => Math.random().toString(36).slice(2,10);
 const cleanName = v => String(v||"").replace(/\s+/g," ").trim().slice(0,18);
@@ -2314,7 +2317,8 @@ const R = {
     });
   },
   startHost(code, url, resumed){
-    this.code = code; this.url = url; this.mkAt = 0; this.mkInfo = "";
+    this.code = code; this.url = url; this.mkAt = 0; this.mkInfo = ""; this.hd = "";
+    hostTag(code).then(t=>{ if(this.code===code && this.mode==="host"){ this.hd=t; this.mkAt=0; this.publish(); } });
     const base = TOPIC(code);
     const urls = [url, ...this.brokers().filter(u=>u!==url)].filter(Boolean);
     // se o programa cair/fechar, a sala fica "em pausa" (e não fechada)
@@ -2420,7 +2424,7 @@ const R = {
     // envelope da sala (código ocupado + conferência da senha + senha trancada pra senha mestre)
     const host=this.members.find(m=>m.host), info=JSON.stringify([host&&host.name, this.members.filter(m=>m.online).length]);
     if(!this.mkAt || Date.now()-this.mkAt > 60000 || info!==this.mkInfo){ this.mkAt=Date.now(); this.mkInfo=info;
-      this.mq.publish(TOPIC(this.code)+"/mk", JSON.stringify({ hostTs:Date.now(), kind:this.kind||"ciencia", open:!this.pw, chk:RoomCrypt(this.code, this.pw).chk, seal:this.seal||"",
+      this.mq.publish(TOPIC(this.code)+"/mk", JSON.stringify({ hostTs:Date.now(), hd:this.hd||"", kind:this.kind||"ciencia", open:!this.pw, chk:RoomCrypt(this.code, this.pw).chk, seal:this.seal||"",
         host: host ? host.name : "", n: this.members.filter(m=>m.online).length, since: this.since||Date.now() }), true); }
     // curtidas, comentários, edições e ciências criadas vão num canal separado e só quando mudam
     // (assim o sorteio e o reroll viajam leves)
@@ -2479,6 +2483,8 @@ const R = {
     if(!/^RDC-\d{2}$/.test(code)){ toast("Código inválido. Formato: RDC-42"); return; }
     const name = resumeId ? (cleanName(S.myName)||"Convidado") : this.askName(); if(!name) return;
     const saved0 = this.savedRoom();
+    // a sala é sua (você era o anfitrião nela): volta como anfitrião, não como convidado
+    if(saved0 && saved0.code===code && saved0.mode==="host"){ setMode(saved0.kind==="free"?"free":"online"); this.resumeHost(saved0); return; }
     let pw = resumeId && saved0 && saved0.code===code ? (saved0.pw || undefined) : String(pwIn||"").trim();
     if(this.joining) return; this.joining=true;
     try{
@@ -2498,6 +2504,14 @@ const R = {
           pw = real; toast("🔑 Entrando com a senha mestre");
         }
         this.foundUrl = f.url;
+        // criada neste PC (o programa fechou e o registro da sala se perdeu): volta como anfitrião
+        if(f.env.hd && f.env.hd===await hostTag(code)){
+          const prev = saved0 && saved0.code===code ? saved0 : null;
+          this.foundUrl = null;
+          setMode(f.env.kind==="free"?"free":"online");
+          this.resumeHost({code, url:f.url, pw: pw||"", seal:f.env.seal||"", kind:f.env.kind, since:f.env.since, meId: prev?prev.meId:uid(), members: prev&&prev.members||[]});
+          return;
+        }
       }
     } finally { this.joining=false; }
     this.pw = pw; this.draftCode=""; this.draftPw="";
@@ -2606,10 +2620,10 @@ const R = {
   // programa fechando: avisa que saiu, mas guarda a sala pra voltar
   suspend(){
     if(!this.mode || !this.mq) return;
-    this.remember();
+    this.remember(); try{ clearTimeout(saveT); bridge.save(JSON.stringify(S)); }catch(e){}
     if(this.mode==="host"){ this.mq.publish(TOPIC(this.code)+"/state", JSON.stringify({closed:false, away:true, code:this.code, hostTs:Date.now()}), true);
       // na lista de salas: aparece como "anfitrião fora"
-      this.mq.publish(TOPIC(this.code)+"/mk", JSON.stringify({ hostTs:Date.now(), away:true, kind:this.kind||"ciencia", open:!this.pw, chk:RoomCrypt(this.code, this.pw).chk, seal:this.seal||"", host:(this.members.find(m=>m.host)||{}).name||"", n:0, since:this.since||Date.now() }), true); }
+      this.mq.publish(TOPIC(this.code)+"/mk", JSON.stringify({ hostTs:Date.now(), hd:this.hd||"", away:true, kind:this.kind||"ciencia", open:!this.pw, chk:RoomCrypt(this.code, this.pw).chk, seal:this.seal||"", host:(this.members.find(m=>m.host)||{}).name||"", n:0, since:this.since||Date.now() }), true); }
     else this.send({type:"leave"});
   },
   fail(msg){ this.clearTimers(); if(this.mq) this.mq.end(); this.mode=null; this.mq=null; this.code=null; this.net="off"; toast(msg); renderOnline(true); }
@@ -4096,6 +4110,9 @@ $("#admSave").onclick=async()=>{
 /* ============ NOVIDADES ============ */
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
+  { id:"2026-12-18e", date:"18 de dezembro", items:[
+    ["🔧","<b>Voltar pra sala</b>: quem criou a sala volta como anfitrião depois de fechar e abrir o app, mesmo entrando pelo código ou pela lista de salas."],
+  ]},
   { id:"2026-12-18d", date:"18 de dezembro", items:[
     ["⚔️","<b>Maior counter no sorteio</b>: cada card sorteado mostra o campeão que mais ganha do seu na rota sorteada (op.gg), pra cada um já saber de quem fugir."],
   ]},
