@@ -454,6 +454,8 @@ func (c *lcuConn) importSpells(sp []int, flashKey string) string {
 	return "ok"
 }
 
+const arsenalRow = 7 // itens que cabem numa linha do arsenal sem rolar pro lado
+
 func (c *lcuConn) importItems(b lcuBuild) error {
 	var me struct {
 		SummonerID int64 `json:"summonerId"`
@@ -497,8 +499,15 @@ func (c *lcuConn) importItems(b lcuBuild) error {
 				items = append(items, map[string]any{"id": id, "count": 1})
 			}
 		}
-		if len(items) > 0 {
-			blocks = append(blocks, map[string]any{"type": bl.Type, "items": items})
+		// linha com muitos itens passa da largura do arsenal e a loja rola tudo pro lado (some a
+		// primeira coluna e o começo dos títulos). Quebra em linhas de até 7 itens.
+		for i := 0; i < len(items); i += arsenalRow {
+			j := min(i+arsenalRow, len(items))
+			t := bl.Type
+			if i > 0 {
+				t = bl.Type + " (cont.)"
+			}
+			blocks = append(blocks, map[string]any{"type": t, "items": items[i:j]})
 		}
 	}
 	// O arsenal da loja não respeitou a ordem da lista nem o sortrank alto: o "Blitz: ..." continuava
