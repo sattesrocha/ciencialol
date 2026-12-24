@@ -164,18 +164,44 @@ func postGameView() (pgView, error) {
 	return v, nil
 }
 
-// salva a imagem do card (PNG em base64, vindo do app) em Imagens\Ciência LOL e devolve o caminho
-func saveImage(name, b64 string) (string, error) {
+func decodePNG64(b64 string) ([]byte, error) {
 	if i := strings.Index(b64, ","); strings.HasPrefix(b64, "data:") && i > 0 {
 		b64 = b64[i+1:]
 	}
 	b, err := base64.StdEncoding.DecodeString(b64)
 	if err != nil || len(b) < 8 || string(b[1:4]) != "PNG" {
-		return "", errors.New("imagem inválida")
+		return nil, errors.New("imagem inválida")
 	}
-	home, _ := os.UserHomeDir()
-	dir := filepath.Join(home, "Pictures", "Ciência LOL")
+	return b, nil
+}
+
+// copia a imagem do card pra área de transferência (pra colar no Discord/WhatsApp)
+func copyImage64(b64 string) error {
+	b, err := decodePNG64(b64)
+	if err != nil {
+		return err
+	}
+	if err := copyImage(b); err != nil {
+		diag("card: copiar: %v", err)
+		return err
+	}
+	diag("card: imagem copiada (%d KB)", len(b)/1024)
+	return nil
+}
+
+// salva a imagem do card na pasta Downloads e mostra o arquivo
+func saveImage(name, b64 string) (string, error) {
+	b, err := decodePNG64(b64)
+	if err != nil {
+		return "", err
+	}
+	dir := downloadsDir()
+	if dir == "" {
+		home, _ := os.UserHomeDir()
+		dir = filepath.Join(home, "Downloads")
+	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
+		diag("card: salvar: %v", err)
 		return "", err
 	}
 	clean := strings.Map(func(r rune) rune {
@@ -187,6 +213,12 @@ func saveImage(name, b64 string) (string, error) {
 	if clean == "" {
 		clean = "partida"
 	}
-	p := filepath.Join(dir, clean+".png")
-	return p, os.WriteFile(p, b, 0o644)
+	p := filepath.Join(dir, "Ciência LOL - "+clean+".png")
+	if err := os.WriteFile(p, b, 0o644); err != nil {
+		diag("card: salvar: %v", err)
+		return "", err
+	}
+	diag("card: salvo em %s", p)
+	revealFile(p)
+	return p, nil
 }

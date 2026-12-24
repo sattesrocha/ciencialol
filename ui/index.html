@@ -3776,7 +3776,7 @@ async function pgDraw(d, withImg){
 }
 async function pgCanvas(d){ let cv=await pgDraw(d,true); try{ cv.toDataURL(); return cv; }catch(e){ return await pgDraw(d,false); } }
 async function pgOpen(d){
-  const fileName=()=>`${(d.cz?d.cz.nome:d.champ)||"partida"} ${new Date(d.game.at+d.game.dur*1000).toISOString().slice(0,10)} ${d.game.gid}`;
+  const fileName=()=>`${(d.cz?d.cz.nome:d.champ)||"partida"} ${new Date().toISOString().slice(0,10)} ${d.game.gid||""}`;
   const render=async()=>{
     const cv=await pgCanvas(d); const url=cv.toDataURL("image/png"); d._url=url;
     const r=d.cz?starsOf(d.cz.id):null;
@@ -3785,10 +3785,17 @@ async function pgOpen(d){
         <div class="pg-stars">${[1,2,3,4,5].map(i=>`<button data-pgs="${i}" class="${i<=(d.stars||0)?"on":""}" title="${i} ${i>1?"estrelas":"estrela"}">★</button>`).join("")}</div>
         ${r&&r.n?`<small class="muted">Média: ★ ${r.avg.toFixed(1).replace(".",",")} (${r.n} ${r.n>1?"notas":"nota"})</small>`:""}</div>`:""}
       <div style="display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap">
-        <button class="btn gold" id="pgCopy">📋 Copiar imagem</button><button class="btn" id="pgSave">💾 Salvar imagem</button></div>`);
+        <button class="btn gold" id="pgCopy">📋 Copiar imagem</button><button class="btn" id="pgSave">💾 Baixar imagem</button></div>`);
     document.querySelectorAll("[data-pgs]").forEach(b=>b.onclick=()=>{ d.stars=+b.dataset.pgs; setStars(d.cz.id, d.stars); refreshLibIfOpen(); if(current) renderResults(false); toast(`⭐ ${d.stars} ${d.stars>1?"estrelas":"estrela"} pra ${d.cz.nome}`); render(); });
-    $("#pgCopy").onclick=async()=>{ try{ const blob=await (await fetch(d._url)).blob(); await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]); toast("📋 Imagem copiada! Cole no Discord ou no WhatsApp"); }catch(e){ toast("Não deu pra copiar: "+String(e&&e.message||e), 6000); } };
-    $("#pgSave").onclick=async()=>{ if(!window.saveImage){ toast("Salvar só funciona no programa (.exe)"); return; } try{ const p=await window.saveImage(fileName(), d._url); toast("💾 Salvo em "+p, 7000); }catch(e){ toast("Não deu pra salvar: "+String(e&&e.message||e), 6000); } };
+    const errMsg=e=>String(e&&e.message||e||"erro");
+    $("#pgCopy").onclick=async()=>{
+      try{ if(window.copyImage) await window.copyImage(d._url); else { const blob=await (await fetch(d._url)).blob(); await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]); }
+        toast("📋 Imagem copiada! Cole no Discord ou no WhatsApp (Ctrl+V)"); }
+      catch(e){ try{ window.logPage&&window.logPage("card copiar: "+errMsg(e)); }catch(_){} toast("Não deu pra copiar: "+errMsg(e), 6000); } };
+    $("#pgSave").onclick=async()=>{
+      if(!window.saveImage){ const a=document.createElement("a"); a.href=d._url; a.download=fileName()+".png"; a.click(); return; }
+      try{ const p=await window.saveImage(fileName(), d._url); toast("💾 Imagem salva nos Downloads", 6000); }
+      catch(e){ try{ window.logPage&&window.logPage("card salvar: "+errMsg(e)); }catch(_){} toast("Não deu pra salvar: "+errMsg(e), 6000); } };
   };
   await render();
 }
@@ -4110,6 +4117,9 @@ $("#admSave").onclick=async()=>{
 /* ============ NOVIDADES ============ */
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
+  { id:"2026-12-23b", date:"23 de dezembro", items:[
+    ["🔧","<b>Card da partida</b>: \"Copiar imagem\" e \"Baixar imagem\" consertados. A imagem baixada vai pros Downloads."],
+  ]},
   { id:"2026-12-23a", date:"23 de dezembro", items:[
     ["🔧","<b>Arsenal da loja</b>: a build da ciência vai pro arsenal em linhas de até 7 itens, pra loja não rolar pro lado e esconder a primeira coluna."],
   ]},
