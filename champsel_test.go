@@ -53,7 +53,7 @@ func TestCountersFromOpgg(t *testing.T) {
 
 func TestRenderSel(t *testing.T) {
 	v := selView{Active: true, ImportOnLock: true, MyPos: "Meio",
-		Ciencia: &rmCiencia{Key: 99, Champ: "Lux", Nome: "Lux Tanque", Payload: "{}"},
+		Ciencia: &rmCiencia{Key: 99, Champ: "Lux", Nome: "Lux Tanque", Payload: "{}", ID: "lux-tanque"},
 		EnemyID: 103, EnemyName: "Ahri",
 		Beat:  []selCounter{{ID: 1, Name: "Annie", WR: 54, Play: 1200, Pickable: true}, {ID: 2, Name: "Kassadin", WR: 53, Play: 900}, {ID: 3, Name: "Galio", WR: 52, Play: 2100, Pickable: true}},
 		Avoid: []selCounter{{ID: 4, Name: "Zed", WR: 55}, {ID: 5, Name: "Yasuo", WR: 54}}}

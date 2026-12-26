@@ -110,10 +110,11 @@ type rmChampSelect struct {
 
 // ciência sorteada pra este PC (o app manda quando muda o sorteio)
 type rmCiencia struct {
-	Key     int    `json:"key"`     // id numérico do campeão (mesmo da LCU)
-	Champ   string `json:"champ"`   // nome do campeão
-	Nome    string `json:"nome"`    // nome da ciência
-	Payload string `json:"payload"` // build pronta pro importar (vazio = sem build)
+	Key     int    `json:"key"`          // id numérico do campeão (mesmo da LCU)
+	Champ   string `json:"champ"`        // nome do campeão
+	Nome    string `json:"nome"`         // nome da ciência
+	Payload string `json:"payload"`      // build pronta pro importar (vazio = sem build)
+	ID      string `json:"id,omitempty"` // id da ciência no app ("opgg:<campeão>" = build do op.gg), pro "Ver build"
 }
 
 type rmView struct {

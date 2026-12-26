@@ -85,7 +85,12 @@ func renderSel(v selView, scale float64, minimized bool) (*image.RGBA, []ovHit) 
 		}
 		for _, x := range v.Sugg {
 			bw := px(86)
-			c.text(pad, y+px(18), c.fit(x.Nome, 12.5, true, w-2*pad-bw-px(8)), 12.5, ovTitle, true)
+			nm := c.fit(x.Nome, 12.5, true, w-2*pad-bw-px(8))
+			nw := c.textW(nm, 12.5, true)
+			c.text(pad, y+px(18), nm, 12.5, ovTitle, true)
+			// clicar no nome abre a build no app
+			c.box(pad, y+px(22), nw, int(math.Max(1, scale)), 0, 0, color.NRGBA{200, 170, 110, 90}, color.NRGBA{})
+			c.hits = append(c.hits, ovHit{image.Rect(pad, y, pad+nw, y+px(28)), "sel:ver:" + x.ID})
 			switch {
 			case v.SuggDone == x.Nome:
 				c.selButton(w-pad-bw, y+px(2), bw, px(26), "No LoL", "", true)
@@ -109,6 +114,12 @@ func renderSel(v selView, scale float64, minimized bool) (*image.RGBA, []ovHit) 
 		c.text(tx, y+px(17), c.fit(cien.Nome, 13.5, true, w-tx-pad), 13.5, ovTitle, true)
 		c.text(tx, y+px(35), c.fit(cien.Champ, 11.5, false, w-tx-pad), 11.5, ovDim, false)
 		by := y + isz + px(8)
+		bw := w - 2*pad
+		if cien.ID != "" { // botão "Ver build" ao lado: abre a build no app
+			vw := px(84)
+			bw -= vw + px(6)
+			c.selGhost(pad+bw+px(6), by, vw, px(30), "Ver build", "sel:ver:"+cien.ID)
+		}
 		switch {
 		case cien.Payload == "":
 			msg := "Essa ciência não tem build pra importar."
@@ -118,15 +129,15 @@ func renderSel(v selView, scale float64, minimized bool) (*image.RGBA, []ovHit) 
 					msg = "Sem rota definida: importe pelo app."
 				}
 			}
-			c.text(pad, by+px(18), msg, 11.5, ovDim, false)
+			c.text(pad, by+px(18), c.fit(msg, 11.5, false, bw), 11.5, ovDim, false)
 		case v.Imported:
-			c.selButton(pad, by, w-2*pad, px(30), "Build no LoL", "", true)
+			c.selButton(pad, by, bw, px(30), "Build no LoL", "", true)
 		case v.Importing:
-			c.selButton(pad, by, w-2*pad, px(30), "Importando…", "", false)
+			c.selButton(pad, by, bw, px(30), "Importando…", "", false)
 		case v.Remind:
-			c.selButton(pad, by, w-2*pad, px(30), fmt.Sprintf("Importar agora! Faltam %d s", v.TimeLeft), "sel:import", false)
+			c.selButton(pad, by, bw, px(30), c.fit(fmt.Sprintf("Importar! Faltam %d s", v.TimeLeft), 13, true, bw-px(10)), "sel:import", false)
 		default:
-			c.selButton(pad, by, w-2*pad, px(30), "Importar build", "sel:import", false)
+			c.selButton(pad, by, bw, px(30), "Importar build", "sel:import", false)
 		}
 	}
 	// opção: importar sozinho ao travar
@@ -294,4 +305,12 @@ func matchup(v selView) (string, int, bool) {
 		}
 	}
 	return "", 0, false
+}
+
+// botão secundário (contorno dourado, fundo escuro)
+func (c *ovCanvas) selGhost(x, y, w, h int, label, action string) {
+	c.box(x, y, w, h, 5*c.s, math.Max(1, 1.5*c.s), color.NRGBA{12, 20, 32, 250}, color.NRGBA{200, 170, 110, 200})
+	tw := c.textW(label, 12, true)
+	c.text(x+(w-tw)/2, y+h/2+c.px(5), label, 12, color.NRGBA{240, 230, 210, 255}, true)
+	c.hits = append(c.hits, ovHit{image.Rect(x, y, x+w, y+h), action})
 }

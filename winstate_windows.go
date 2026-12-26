@@ -72,6 +72,13 @@ func init() {
 			b, _ := json.Marshal(msg)
 			w.Dispatch(func() { w.Eval("try{toast(" + string(b) + ",12000)}catch(e){}") })
 		}
+		champsel.openBuild = func(id string) {
+			b, _ := json.Marshal(id)
+			w.Dispatch(func() {
+				focusWindow(uintptr(w.Window()))
+				w.Eval("try{selShowBuild(" + string(b) + ")}catch(e){}")
+			})
+		}
 		champsel.openApp = func() {
 			w.Dispatch(func() {
 				focusWindow(uintptr(w.Window()))

@@ -3666,7 +3666,7 @@ async function syncRemoteCiencia(){
   if(!k){ try{ await window.remoteSetCiencia("null"); }catch(e){} return; }
   const p=current.picks.find(p=>isMine(p,current)), c=byId(p.id), champ=cardChamp(p);
   const ck=(CHAMPS.find(x=>x.id===cid(champ))||{}).key||0;
-  let payload="";
+  let payload="", bid=c&&!c.manual?String(c.id):"";
   try{ const vb=lcuBuildOf(c, champ); if(vb){ const pl=await FLBDD.toLCU(vb, champ, `${c.nome}`.slice(0,75)); pl.flash=flashOf(p.player); if(pl.page||pl.spells||(pl.blocks||[]).length) payload=JSON.stringify(pl); } }catch(e){}
   // escolha livre (ou ciência sem build): usa a build do op.gg desse campeão na sua rota
   if(!payload && window.opggChampBuild && c){
@@ -3674,11 +3674,11 @@ async function syncRemoteCiencia(){
     const pos=SEL_POS[SEL_LAST_POS] || (ok.includes(p.role)?p.role:"") || (!c.manual?(c.roles||[]).find(r=>ok.includes(r)):"") || "";
     if(pos){ try{ const ch=champOf(champ); await FLBDD.loadDD();
       const b=await limiteMs(window.opggChampBuild(ch.name, ch.id, pos), 40000, "op.gg demorou");
-      if(b && REMOTE_CZ===k){ const pl=extToLCU({...b, champKey:ch.key}, ch); pl.flash=flashOf(p.player); payload=JSON.stringify(pl); }
+      if(b && REMOTE_CZ===k){ const pl=extToLCU({...b, champKey:ch.key}, ch); pl.flash=flashOf(p.player); payload=JSON.stringify(pl); if(c.manual) bid="opgg:"+ch.key; }
     }catch(e){} }
   }
   if(REMOTE_CZ!==k) return;
-  try{ await window.remoteSetCiencia(JSON.stringify({key:ck, champ, nome:c.nome, payload})); }catch(e){}
+  try{ await window.remoteSetCiencia(JSON.stringify({key:ck, champ, nome:c.nome, payload, id:bid||(c&&c.manual&&ck?"opgg:"+ck:"")})); }catch(e){}
 }
 function celChip(key,i,list){ const c=CHAMP_BY_KEY[key]; return `<span class="cel-chip">${iconDiv(c?c.name:"?")}<i>${i+1}</i>${esc(c?c.name:"#"+key)}<b data-celrm="${list}:${i}" title="Tirar">✕</b></span>`; }
 const SCOUT_GC=["#c084fc","#2dd4bf","#fb923c","#f472b6"];
@@ -3745,6 +3745,10 @@ async function selOpgg(key, posTxt){
   document.querySelectorAll("[data-sxp]").forEach(x=>x.onclick=()=>{ pos=x.dataset.sxp; load(); });
   load();
 }
+// "Ver build" da janelinha ao lado do LoL: abre a build da ciência aqui no app
+function selShowBuild(id){ id=String(id||""); if(!id) return;
+  if(id.startsWith("opgg:")) selOpgg(+id.slice(5), SEL_LAST_POS);
+  else if(byId(id)) openDetail(id); else toast("Não achei essa ciência na biblioteca"); }
 async function selDock(){
   if(!window.selView) return;
   let v; try{ v=await window.selView(); }catch(e){ return; }
@@ -3771,6 +3775,7 @@ async function selDock(){
     if(cz.payload) h+= v.imported ? `<button class="btn sm" disabled style="color:#6fcf73;border-color:#46b46955">✓ Build no LoL</button>`
       : v.importing ? `<button class="btn sm" disabled>Importando…</button>`
       : `<button class="btn ${v.remind?"red":"gold"} sm" id="sdImp">${v.remind?`Importar agora! Faltam ${v.timeLeft} s`:"Importar build"}</button>`;
+    if(cz.id) h+=`<button class="btn sm ghost" data-sdver="${esc(cz.id)}">👁 Ver build</button>`;
   }
   if(v.enemyId){
     const beat=v.beat||[], avoid=v.avoid||[];
@@ -3795,6 +3800,7 @@ async function selDock(){
   const bi=$("#sdImp"); if(bi) bi.onclick=async()=>{ bi.disabled=true; bi.textContent="Importando…"; try{ await window.selImport(); }catch(e){} setTimeout(selDock,800); };
   box.querySelectorAll("[data-ssug]").forEach(b=>b.onclick=async()=>{ b.disabled=true; b.textContent="Importando…"; try{ await window.selImportSug(b.dataset.ssug); toast("⚡ Build no LoL"); }catch(e){ toast("⚡ Não deu pra importar: "+String(e&&e.message||e), 8000); } setTimeout(selDock,500); });
   box.querySelectorAll("[data-sdet]").forEach(b=>b.onclick=()=>openDetail(b.dataset.sdet));
+  box.querySelectorAll("[data-sdver]").forEach(b=>b.onclick=()=>selShowBuild(b.dataset.sdver));
   const bo=$("#sdOpgg"); if(bo) bo.onclick=()=>selOpgg(v.myChamp, v.myPos);
 }
 setInterval(selDock, 2000);
@@ -4207,6 +4213,9 @@ $("#admSave").onclick=async()=>{
 /* ============ NOVIDADES ============ */
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
+  { id:"2026-12-26c", date:"26 de dezembro", items:[
+    ["👁","<b>Ver build</b>: na janelinha ao lado do LoL, o botão <b>Ver build</b> abre aqui no app a build completa da ciência (runas, itens e a ideia). Nas ciências sugeridas, é só clicar no nome."],
+  ]},
   { id:"2026-12-26b", date:"26 de dezembro", items:[
     ["🏁","<b>Card da partida</b> mais arrumado: a janela tem respiro nas bordas, o botão de fechar não fica mais em cima da imagem e as estrelas e os botões ficaram organizados embaixo."],
   ]},

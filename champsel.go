@@ -90,6 +90,7 @@ type champSel struct {
 	sugg      []selSugFull // vindas do app (ele conhece a biblioteca)
 	suggDone  string
 	uiToast   func(msg string) // aviso dentro do app (definido no main)
+	openBuild func(id string)  // abre a build no app (definido no main)
 	openApp   func()           // traz o app pra frente na tela de sorteio (definido no main)
 }
 
@@ -472,6 +473,12 @@ func (s *champSel) click(x, y int) {
 		}
 	}
 	s.mu.Unlock()
+	if strings.HasPrefix(act, "sel:ver:") {
+		if s.openBuild != nil {
+			s.openBuild(strings.TrimPrefix(act, "sel:ver:"))
+		}
+		return
+	}
 	if strings.HasPrefix(act, "sel:sug:") {
 		go s.importSug(strings.TrimPrefix(act, "sel:sug:"))
 		return
