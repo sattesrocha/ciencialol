@@ -113,3 +113,16 @@ func TestBestMoment(t *testing.T) {
 		t.Fatalf("%+v", b)
 	}
 }
+
+func TestRenderSelSugg(t *testing.T) {
+	v := selView{Active: true, MyPos: "Atirador", MyChamp: 18, ImportOnLock: true,
+		Sugg:     []selSug{{ID: "a", Nome: "Tristana Bombardeira", Champ: "Tristana", Build: true}, {ID: "b", Nome: "Tristana Suporte Explosiva", Champ: "Tristana", Build: true}, {ID: "c", Nome: "Tristana Tanque", Champ: "Tristana"}},
+		SuggName: "Tristana", SuggDone: "Tristana Bombardeira"}
+	img, hits := renderSel(v, 1, false)
+	if img == nil || len(hits) < 3 {
+		t.Fatal("sem botões", len(hits))
+	}
+	f, _ := os.Create(os.TempDir() + "/sel_sugg.png")
+	png.Encode(f, img)
+	f.Close()
+}

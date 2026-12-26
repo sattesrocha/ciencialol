@@ -44,6 +44,22 @@ type selView struct {
 	Beat         []selCounter `json:"beat"`  // campeões que vencem o inimigo da sua rota
 	Avoid        []selCounter `json:"avoid"` // campeões que o inimigo vence
 	Status       string       `json:"status"`
+	// sem ciência sorteada (ou sorteada pra outro campeão): ciências do campeão que você escolheu no LoL
+	Sugg     []selSug `json:"sugg,omitempty"`
+	SuggName string   `json:"suggName,omitempty"`
+	SuggDone string   `json:"suggDone,omitempty"` // nome da que já foi pro LoL
+}
+
+type selSug struct {
+	ID    string `json:"id"`
+	Nome  string `json:"nome"`
+	Champ string `json:"champ"`
+	Build bool   `json:"build"`
+}
+
+type selSugFull struct {
+	selSug
+	Payload string `json:"payload"`
 }
 
 type opggCtr struct {
@@ -66,6 +82,10 @@ type champSel struct {
 	lastSig   string
 	min       bool
 	selOn     bool
+	suggKey   int // campeão das sugestões
+	suggName  string
+	sugg      []selSugFull // vindas do app (ele conhece a biblioteca)
+	suggDone  string
 	uiToast   func(msg string) // aviso dentro do app (definido no main)
 	openApp   func()           // traz o app pra frente na tela de sorteio (definido no main)
 }
@@ -149,6 +169,7 @@ func (s *champSel) step(phase string, cfg ovConfig) {
 	s.mu.Lock()
 	if s.key != key {
 		s.key, s.imported, s.importing, s.reminded, s.min = key, false, false, false, false
+		s.suggDone = ""
 	}
 	s.mu.Unlock()
 
@@ -157,6 +178,9 @@ func (s *champSel) step(phase string, cfg ovConfig) {
 	for _, p := range ss.MyTeam {
 		if p.CellID == ss.LocalPlayerCellID {
 			v.MyChamp = p.ChampionID
+			if v.MyChamp == 0 {
+				v.MyChamp = p.ChampionPickIntent // ainda passando o mouse
+			}
 			myPos = p.AssignedPosition
 		}
 	}
@@ -215,6 +239,18 @@ func (s *champSel) step(phase string, cfg ovConfig) {
 			}
 			remote.notify(ntfyMsg{Title: "Importe a ciência! ⏳", Message: fmt.Sprintf("Faltam %d s pra partida começar e a build de %s ainda não está no LoL.", v.TimeLeft, cien.Nome), Priority: 4})
 		}
+	}
+
+	// sem ciência pro campeão escolhido: mostra as ciências dele (o app manda a lista)
+	if v.MyChamp > 0 && (cien == nil || cien.Key != v.MyChamp) {
+		s.mu.Lock()
+		if s.suggKey == v.MyChamp {
+			for _, x := range s.sugg {
+				v.Sugg = append(v.Sugg, x.selSug)
+			}
+			v.SuggName, v.SuggDone = s.suggName, s.suggDone
+		}
+		s.mu.Unlock()
 	}
 
 	// counters contra o inimigo da sua rota
@@ -321,6 +357,60 @@ func (s *champSel) fetchCtr(k, name, alias, pos string) {
 	s.lastSig = ""
 }
 
+// lista de ciências do campeão escolhido (o app monta, porque é ele que conhece a biblioteca)
+func (s *champSel) setSuggest(js string) error {
+	var in struct {
+		Champ int          `json:"champ"`
+		Name  string       `json:"name"`
+		List  []selSugFull `json:"list"`
+	}
+	if err := json.Unmarshal([]byte(js), &in); err != nil {
+		return err
+	}
+	if len(in.List) > 4 {
+		in.List = in.List[:4]
+	}
+	s.mu.Lock()
+	s.suggKey, s.suggName, s.sugg, s.lastSig = in.Champ, in.Name, in.List, ""
+	s.mu.Unlock()
+	return nil
+}
+
+// importa uma das ciências sugeridas
+func (s *champSel) importSug(id string) error {
+	s.mu.Lock()
+	var pick *selSugFull
+	for i := range s.sugg {
+		if s.sugg[i].ID == id {
+			x := s.sugg[i]
+			pick = &x
+		}
+	}
+	if pick == nil || pick.Payload == "" || s.importing {
+		s.mu.Unlock()
+		return errors.New("essa ciência não tem build pra importar")
+	}
+	s.importing, s.view.Status, s.lastSig = true, "importando "+pick.Nome+"…", ""
+	s.mu.Unlock()
+	res, err := lcuImport(pick.Payload, false)
+	s.mu.Lock()
+	s.importing, s.lastSig = false, ""
+	if err != nil {
+		s.view.Status = "não deu: " + err.Error()
+	} else {
+		s.view.Status, s.suggDone = "", pick.Nome
+		if strings.HasPrefix(res.Runes, "full:") {
+			s.view.Status = "runas cheias: troque pelo app"
+		}
+	}
+	s.mu.Unlock()
+	if err == nil {
+		diag("seleção: ciência %s importada (sugestão)", pick.Nome)
+	}
+	s.paint()
+	return err
+}
+
 // botão "Importar build" do próprio app
 func (s *champSel) importNow() bool {
 	s.mu.Lock()
@@ -349,6 +439,10 @@ func (s *champSel) click(x, y int) {
 		}
 	}
 	s.mu.Unlock()
+	if strings.HasPrefix(act, "sel:sug:") {
+		go s.importSug(strings.TrimPrefix(act, "sel:sug:"))
+		return
+	}
 	switch act {
 	case "sel:import":
 		s.importNow()

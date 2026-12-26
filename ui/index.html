@@ -3688,17 +3688,63 @@ async function celScout(){
 // ---- seleção de campeões: painel no app (ciência, importar e counters da rota) ----
 let SEL_MIN=false, SEL_KEY="";
 function selWr(w,good){ return `<b style="color:${good?(w>=50?"#6fcf73":"#eb6e6e"):"#eb6e6e"}">${w}%</b>`; }
+// campeão escolhido no LoL sem ciência sorteada pra ele: manda pro app/janelinha as ciências desse campeão
+let SEL_SUG_KEY="";
+function champsOfC(c){ const L=[c.champ, c.champ2]; if(isFlb(c)) L.push(...Object.keys((c.flb&&c.flb.builds)||{})); return L.filter(Boolean).map(cid); }
+async function selSuggestFor(key){
+  const ch=CHAMP_BY_KEY[key]; if(!ch || !window.selSuggest) return;
+  const k=key+"|"+(S.custom||[]).length+"|"+(S.flashKey||""); if(k===SEL_SUG_KEY) return; SEL_SUG_KEY=k;
+  const me=cid(ch.name);
+  const cand=all().filter(c=>!c.manual && champsOfC(c).includes(me))
+    .sort((a,b)=>(starsOf(b.id).avg-starsOf(a.id).avg) || (likesOf(b.id).length-likesOf(a.id).length)).slice(0,4);
+  const list=[];
+  for(const c of cand){ let payload="";
+    try{ await FLBDD.loadDD(); const vb=lcuBuildOf(c, ch.name); if(vb){ const pl=await FLBDD.toLCU(vb, ch.name, `${c.nome}`.slice(0,75)); pl.flash=S.flashKey||"keep"; if(pl.page||pl.spells||(pl.blocks||[]).length) payload=JSON.stringify(pl); } }catch(e){}
+    list.push({id:String(c.id), nome:c.nome, champ:ch.name, build:!!payload, payload}); }
+  if(SEL_SUG_KEY!==k) return;
+  try{ await window.selSuggest(JSON.stringify({champ:key, name:ch.name, list})); }catch(e){}
+}
+const SEL_POS={Topo:"top",Selva:"jungle",Meio:"mid",Atirador:"adc",Suporte:"sup"};
+async function selOpgg(key, posTxt){
+  const ch=CHAMP_BY_KEY[key]; if(!ch) return; let pos=SEL_POS[posTxt]||"mid";
+  openModal(`<div class="xmod">${xHead(ch.name, `🌐 op.gg · ${esc(ch.name)}`, "Build mais usada nas ranqueadas, com runas, feitiços e itens.")}
+    <div class="xpos">${SOLO.map(r=>`<button data-sxp="${r}">${esc(POS_TXT[r]||r)}</button>`).join("")}</div><div id="xbox"></div></div>`);
+  const load=async()=>{
+    document.querySelectorAll("[data-sxp]").forEach(x=>x.classList.toggle("on", x.dataset.sxp===pos));
+    if(!window.opggChampBuild){ $("#xbox").innerHTML=`<div class="xempty">Isso só funciona no app.</div>`; return; }
+    const want=pos; $("#xbox").innerHTML=`<div class="xempty">Buscando no op.gg…</div>`;
+    try{ await FLBDD.loadDD(); const b=await limiteMs(window.opggChampBuild(ch.name, ch.id, want), 40000, "o op.gg demorou demais pra responder");
+      if(!$("#xbox") || want!==pos) return;
+      if(!b){ $("#xbox").innerHTML=`<div class="xempty">O op.gg não trouxe build pra esse campeão nessa função.</div>`; return; }
+      const bb={...b, champKey:ch.key};
+      $("#xbox").innerHTML=`<div class="xlist"><div class="xcard"><div class="xcard-h"><span class="xsrc2">${extSrcLabel(bb)}</span><span style="flex:1"></span>${window.lcuImport?`<button class="btn sm gold" id="sxImp">⚡ Importar esta</button>`:""}</div>${extDetail(bb)}</div></div>`;
+      const bi=$("#sxImp"); if(bi) bi.onclick=()=>importExt(bb, ch, bi);
+    }catch(e){ if($("#xbox")) $("#xbox").innerHTML=`<div class="xempty">⚠️ ${esc(String(e&&e.message||e))}</div>`; }
+  };
+  document.querySelectorAll("[data-sxp]").forEach(x=>x.onclick=()=>{ pos=x.dataset.sxp; load(); });
+  load();
+}
 async function selDock(){
   if(!window.selView) return;
   let v; try{ v=await window.selView(); }catch(e){ return; }
   let box=$("#selDock");
   const cz=v&&v.ciencia&&v.ciencia.key>0?v.ciencia:null;
-  if(!v || !v.active || (!cz && !v.enemyId)){ if(box) box.remove(); return; }
+  const free = v && v.active && v.myChamp>0 && (!cz || cz.key!==v.myChamp); // escolheu um campeão sem ciência sorteada pra ele
+  if(free) selSuggestFor(v.myChamp);
+  if(!v || !v.active || (!cz && !v.enemyId && !free)){ if(box) box.remove(); return; }
   if(!box){ box=document.createElement("div"); box.id="selDock"; box.className="seldock"; document.body.appendChild(box); }
   box.classList.toggle("min", SEL_MIN); box.classList.toggle("remind", !!v.remind);
   const img=(id,n)=>{ const c=CHAMP_BY_KEY[id]; return `<img src="${iconUrl(c?c.name:n)}" alt="" onerror="this.style.visibility='hidden'">`; };
   let h=`<div class="sd-h" id="sdHead"><span>⚔️ Seleção${v.myPos?`<small>${esc(v.myPos)}</small>`:""}</span><span>${SEL_MIN?"▴":"▾"}</span></div><div class="sd-b">`;
-  if(cz){
+  if(free){
+    const sg=v.sugg||[], nm=(CHAMP_BY_KEY[v.myChamp]||{}).name||v.myName||"";
+    h+=`<div class="sd-t">Ciências de ${esc(nm)}</div>`;
+    if(cz) h+=`<small class="muted">A sorteada (${esc(cz.nome)}) é de outro campeão</small>`;
+    h+= sg.length ? sg.map(x=>`<div class="sd-r">${img(v.myChamp,nm)}<span class="n" style="cursor:pointer" data-sdet="${esc(x.id)}" title="Ver a build">${esc(x.nome)}</span>${
+        v.suggDone===x.nome?`<small style="color:#6fcf73">✓ no LoL</small>`: x.build?`<button class="btn sm gold" data-ssug="${esc(x.id)}" ${v.importing?"disabled":""}>⚡ Importar</button>`:`<small>sem build</small>`}</div>`).join("")
+      : `<small class="muted">Nenhuma ciência de ${esc(nm)} na biblioteca.</small>`;
+    h+=`<button class="btn sm" id="sdOpgg">🌐 Build do op.gg</button>`;
+  } else if(cz){
     h+=`<div class="sd-cz">${img(cz.key,cz.champ)}<div><b>${esc(cz.nome)}</b><br><small class="muted">${esc(cz.champ)}</small></div></div>`;
     if(cz.payload) h+= v.imported ? `<button class="btn sm" disabled style="color:#6fcf73;border-color:#46b46955">✓ Build no LoL</button>`
       : v.importing ? `<button class="btn sm" disabled>Importando…</button>`
@@ -3719,6 +3765,9 @@ async function selDock(){
   if(box.innerHTML!==h) box.innerHTML=h;
   $("#sdHead").onclick=()=>{ SEL_MIN=!SEL_MIN; selDock(); };
   const bi=$("#sdImp"); if(bi) bi.onclick=async()=>{ bi.disabled=true; bi.textContent="Importando…"; try{ await window.selImport(); }catch(e){} setTimeout(selDock,800); };
+  box.querySelectorAll("[data-ssug]").forEach(b=>b.onclick=async()=>{ b.disabled=true; b.textContent="Importando…"; try{ await window.selImportSug(b.dataset.ssug); toast("⚡ Build no LoL"); }catch(e){ toast("⚡ Não deu pra importar: "+String(e&&e.message||e), 8000); } setTimeout(selDock,500); });
+  box.querySelectorAll("[data-sdet]").forEach(b=>b.onclick=()=>openDetail(b.dataset.sdet));
+  const bo=$("#sdOpgg"); if(bo) bo.onclick=()=>selOpgg(v.myChamp, v.myPos);
 }
 setInterval(selDock, 2000);
 // ---- perfil no site: o placar vai inteiro dentro do link (nada fica guardado em servidor) ----
@@ -4117,6 +4166,9 @@ $("#admSave").onclick=async()=>{
 /* ============ NOVIDADES ============ */
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
+  { id:"2026-12-25a", date:"25 de dezembro", items:[
+    ["🧪","<b>Escolheu no LoL sem sortear?</b> A janelinha e o painel do app mostram as ciências daquele campeão, com o botão de importar. No app dá pra abrir a build de cada uma e também a build do op.gg pra rota."],
+  ]},
   { id:"2026-12-23b", date:"23 de dezembro", items:[
     ["🔧","<b>Card da partida</b>: \"Copiar imagem\" e \"Baixar imagem\" consertados. A imagem baixada vai pros Downloads."],
   ]},

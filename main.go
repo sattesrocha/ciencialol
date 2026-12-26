@@ -237,6 +237,8 @@ func main() {
 	bindAsync(w, "postGame", func(a []string) (any, error) { return postGameView() })
 	bindAsync(w, "saveImage", func(a []string) (any, error) { return saveImage(arg(a, 0), arg(a, 1)) })
 	bindAsync(w, "copyImage", func(a []string) (any, error) { return nil, copyImage64(arg(a, 0)) })
+	bindAsync(w, "selSuggest", func(a []string) (any, error) { return nil, champsel.setSuggest(arg(a, 0)) })
+	bindAsync(w, "selImportSug", func(a []string) (any, error) { return nil, champsel.importSug(arg(a, 0)) })
 	bindAsync(w, "selView", func(a []string) (any, error) { return champsel.current(), nil })
 	bindAsync(w, "selImport", func(a []string) (any, error) { return champsel.importNow(), nil })
 	bindAsync(w, "overlayScout", func(a []string) (any, error) {

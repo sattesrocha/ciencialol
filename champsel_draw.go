@@ -27,7 +27,15 @@ func renderSel(v selView, scale float64, minimized bool) (*image.RGBA, []ovHit) 
 		return c.img, c.hits
 	}
 	// altura: cabeçalho + ciência + opção + counters
-	h := px(36) + px(86) + px(26)
+	sug := len(v.Sugg) > 0
+	cienH := px(86)
+	if sug {
+		cienH = px(28) + px(34)*len(v.Sugg) + px(4)
+		if v.Ciencia != nil && v.Ciencia.Key > 0 {
+			cienH += px(16)
+		}
+	}
+	h := px(36) + cienH + px(26)
 	mu, muWR, muGood := matchup(v)
 	if v.EnemyID > 0 {
 		h += px(30) + px(30)*len(v.Beat) + px(52)
@@ -60,7 +68,31 @@ func renderSel(v selView, scale float64, minimized bool) (*image.RGBA, []ovHit) 
 	// ciência
 	y := px(44)
 	cien := v.Ciencia
-	if cien == nil || cien.Key == 0 {
+	if sug {
+		// você escolheu no LoL um campeão sem ciência sorteada: as ciências dele, prontas pra importar
+		c.icon(scout.iconOf(v.MyChamp), pad, y, px(20), edge)
+		c.text(pad+px(26), y+px(15), c.fit("Ciências de "+v.SuggName, 12.5, true, w-2*pad-px(26)), 12.5, ovGold, true)
+		y += px(28)
+		if cien != nil && cien.Key > 0 {
+			c.text(pad, y+px(8), c.fit("A sorteada ("+cien.Nome+") é de outro campeão", 10.5, false, w-2*pad), 10.5, ovDim, false)
+			y += px(16)
+		}
+		for _, x := range v.Sugg {
+			bw := px(86)
+			c.text(pad, y+px(18), c.fit(x.Nome, 12.5, true, w-2*pad-bw-px(8)), 12.5, ovTitle, true)
+			switch {
+			case v.SuggDone == x.Nome:
+				c.selButton(w-pad-bw, y+px(2), bw, px(26), "No LoL", "", true)
+			case !x.Build:
+				c.textRight(w-pad, y+px(18), "sem build", 10.5, ovDim, false)
+			case v.Importing:
+				c.selButton(w-pad-bw, y+px(2), bw, px(26), "…", "", false)
+			default:
+				c.selButton(w-pad-bw, y+px(2), bw, px(26), "Importar", "sel:sug:"+x.ID, false)
+			}
+			y += px(34)
+		}
+	} else if cien == nil || cien.Key == 0 {
 		c.text(pad, y+px(18), "Nenhuma ciência sorteada", 13, ovBody, true)
 		c.text(pad, y+px(36), "Sorteie no app pra ter a build aqui.", 11.5, ovDim, false)
 		c.selButton(pad, y+px(46), w-2*pad, px(30), "Abrir o sorteio no app", "sel:app", false)
@@ -85,7 +117,7 @@ func renderSel(v selView, scale float64, minimized bool) (*image.RGBA, []ovHit) 
 		}
 	}
 	// opção: importar sozinho ao travar
-	y = px(44) + px(86)
+	y = px(44) + cienH
 	box := px(14)
 	chk := color.NRGBA{30, 35, 40, 255}
 	if v.ImportOnLock {
