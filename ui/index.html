@@ -760,6 +760,8 @@ a.lnk{color:var(--gold);cursor:pointer;text-decoration:underline}
 .ctrline{display:flex;align-items:center;gap:6px;font-size:13px;margin:8px 0 2px;color:var(--text)}
 .ctrline .icon.xs{width:22px;height:22px;min-width:22px;font-size:10px;border-radius:5px;border-width:1px;box-shadow:none}
 .ctrline b{color:#eb6e6e}.ctrline .ctrwr{color:var(--muted)}
+/* economia: com o app atrás de outra janela ou minimizado, as animações (neve, brilhos, anéis) param */
+html.idle *,html.idle *::before,html.idle *::after{animation-play-state:paused!important}
 .toast{white-space:pre-line;max-width:min(680px,90vw);text-align:center;position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--panel2);border:1px solid var(--gold3);padding:11px 18px;border-radius:11px;opacity:0;transition:.25s;z-index:99;pointer-events:none;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .toast.on{opacity:1;transform:translateX(-50%)}
 .note{font-size:12px;color:var(--dim);margin-top:16px;line-height:1.5}
@@ -3776,6 +3778,17 @@ async function selDock(){
   const bo=$("#sdOpgg"); if(bo) bo.onclick=()=>selOpgg(v.myChamp, v.myPos);
 }
 setInterval(selDock, 2000);
+// ---- economia de PC: janela sem foco por alguns segundos → para animações e vídeos ----
+(function(){
+  let t=null; const root=document.documentElement;
+  const setIdle=v=>{ if(root.classList.contains("idle")===v) return; root.classList.toggle("idle", v);
+    document.querySelectorAll("video").forEach(vd=>{ try{ if(v){ if(!vd.paused){ vd.dataset.idlep="1"; vd.pause(); } } else if(vd.dataset.idlep){ delete vd.dataset.idlep; vd.play().catch(()=>{}); } }catch(e){} }); };
+  const upd=()=>{ const away=document.hidden || !document.hasFocus();
+    if(!away){ clearTimeout(t); t=null; setIdle(false); } else if(!t && !root.classList.contains("idle")) t=setTimeout(()=>{ t=null; if(document.hidden || !document.hasFocus()) setIdle(true); }, 4000); };
+  addEventListener("blur",upd); addEventListener("focus",upd); document.addEventListener("visibilitychange",upd);
+  addEventListener("mousemove",()=>{ if(root.classList.contains("idle") && document.hasFocus()) setIdle(false); }, {passive:true});
+  setInterval(upd, 3000); upd();
+})();
 // ---- perfil no site: o placar vai inteiro dentro do link (nada fica guardado em servidor) ----
 function profileLink(){
   const mine=S.history.flatMap(d=>d.picks.filter(p=>isMine(p,d)).map(p=>({...p,ts:d.ts})));
@@ -3870,7 +3883,7 @@ async function pgPoll(){
     await pgOpen(d);
   }catch(e){} finally{ PG.busy=false; }
 }
-setInterval(pgPoll, 6000);
+setInterval(pgPoll, 3000);
 let SCOUT_SEEN="";
 setInterval(async()=>{ // na seleção de campeões, avisa uma vez que o time está na aba Celular
   if(!window.overlayScout) return;
@@ -4172,6 +4185,9 @@ $("#admSave").onclick=async()=>{
 /* ============ NOVIDADES ============ */
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
+  { id:"2026-12-25d", date:"25 de dezembro", items:[
+    ["⚡","<b>App mais leve</b>: com o Ciência LOL atrás de outra janela ou minimizado, a neve e as animações param e o app quase não usa o PC. Voltou pra ele, tudo volta a se mexer."],
+  ]},
   { id:"2026-12-25c", date:"25 de dezembro", items:[
     ["🤖","<b>Automático respeita sua escolha</b>: se você selecionou um campeão e ainda não travou, ele não troca pelo da lista. No fim do tempo, ele trava o campeão que você selecionou."],
   ]},

@@ -137,6 +137,10 @@ func (p *pgTracker) loop() {
 
 // o que o app mostra no fim da partida
 func postGameView() (pgView, error) {
+	// só depois de uma partida (não fica abrindo conexão com o LoL a cada poucos segundos à toa)
+	if ph, err := lcuPhase(); err != nil || (ph != "EndOfGame" && ph != "PreEndOfGame" && ph != "WaitingForStats") {
+		return pgView{}, nil
+	}
 	c, err := lcuConnect()
 	if err != nil {
 		return pgView{}, err
