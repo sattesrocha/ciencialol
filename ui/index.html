@@ -753,10 +753,18 @@ a.lnk{color:var(--gold);cursor:pointer;text-decoration:underline}
 .seldock .btn.red{background:#5a1c1c;border-color:#eb6e6e;color:#ffd6d6}
 .starchip{display:inline-flex;align-items:center;gap:3px;color:#f0c040;font-weight:700;font-size:12px;padding:2px 7px;border-radius:999px;background:#f0c04018;margin-left:6px}
 .starchip.big{font-size:14px;padding:4px 10px}
-.pg-stars{display:flex;gap:6px;justify-content:center;margin:6px 0 2px}
-.pg-stars button{font-size:30px;line-height:1;background:none;border:0;color:#5a5446;cursor:pointer;padding:2px;transition:transform .1s}
+.pgmod .pg-head{padding-right:48px;margin-bottom:16px}
+.pgmod .pg-head h3{margin:0;font-size:19px}
+.pgmod .pg-head p{margin:4px 0 0;color:var(--muted);font-size:13px}
+.pgmod .pg-frame{border-radius:12px;overflow:hidden;border:1px solid var(--line2);background:#0a0f17;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.pg-card{width:100%;display:block;aspect-ratio:1200/630;height:auto}
+.pgmod .pg-rate{text-align:center;margin-top:18px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.02)}
+.pgmod .pg-q{font-size:14px;color:var(--text)}
+.pg-stars{display:flex;gap:4px;justify-content:center;margin:8px 0 4px}
+.pg-stars button{font-size:30px;line-height:1;background:none;border:0;color:#5a5446;cursor:pointer;padding:2px 4px;transition:transform .1s;width:auto;height:auto}
 .pg-stars button.on{color:#f0c040}.pg-stars button:hover{transform:scale(1.15)}
-.pg-card{width:100%;border-radius:12px;display:block;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.pgmod .pg-actions{display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap}
+.pgmod .pg-actions .btn{min-width:170px;justify-content:center}
 .ctrline{display:flex;align-items:center;gap:6px;font-size:13px;margin:8px 0 2px;color:var(--text)}
 .ctrline .icon.xs{width:22px;height:22px;min-width:22px;font-size:10px;border-radius:5px;border-width:1px;box-shadow:none}
 .ctrline b{color:#eb6e6e}.ctrline .ctrwr{color:var(--muted)}
@@ -3841,10 +3849,10 @@ async function pgDraw(d, withImg){
   y+=74; x.font="800 64px Inter, sans-serif"; x.fillStyle="#f0e6d2"; const kda=`${g.k} / ${g.d} / ${g.a}`; x.fillText(kda, L, y);
   const ratio=g.d? ((g.k+g.a)/g.d).toFixed(1).replace(".",",") : "Perfeito"; const kw=x.measureText(kda).width;
   x.font="700 24px Inter, sans-serif"; x.fillStyle="#c8aa6e"; x.fillText(`  KDA ${ratio}`, L+kw, y);
-  y+=56; const mins=Math.max(1,g.dur/60);
+  y+=70; const mins=Math.max(1,g.dur/60);
   const stats=[["CS",`${g.cs} (${(g.cs/mins).toFixed(1).replace(".",",")}/min)`],["Dano",fmtK(g.dmg)],["Ouro",fmtK(g.gold)],["Visão",String(g.vis)]];
   let sx=L; stats.forEach(([k,v])=>{ x.font="600 15px Inter, sans-serif"; x.fillStyle="#7d7868"; x.fillText(k.toUpperCase(), sx, y-26); x.font="700 24px Inter, sans-serif"; x.fillStyle="#f0e6d2"; x.fillText(v, sx, y); sx+=Math.max(120, x.measureText(v).width+44); });
-  y+=30; const items=(g.items||[]).filter(i=>i>0).slice(0,7);
+  y+=26; const items=(g.items||[]).filter(i=>i>0).slice(0,7);
   for(let i=0;i<7;i++){ const ix=L+i*70, iy=y; x.fillStyle="#141b26"; x.fillRect(ix,iy,62,62); x.strokeStyle="rgba(200,170,110,.5)"; x.strokeRect(ix+.5,iy+.5,61,61);
     if(withImg && items[i]){ const im=await pgImg(`https://ddragon.leagueoflegends.com/cdn/${DD}/img/item/${items[i]}.png`); if(im) x.drawImage(im, ix+2, iy+2, 58, 58); } }
   if(d.best){ const t=`${d.best.text} aos ${pgTime(d.best.t)}`; x.font="800 28px Inter, sans-serif"; const bw=x.measureText(t).width+60, bx=W-bw-60, by=H-150;
@@ -3860,12 +3868,14 @@ async function pgOpen(d){
   const render=async()=>{
     const cv=await pgCanvas(d); const url=cv.toDataURL("image/png"); d._url=url;
     const r=d.cz?starsOf(d.cz.id):null;
-    openModal(`<h3 style="margin:0 0 10px">🏁 Card da partida</h3><img class="pg-card" src="${url}" alt="Card da partida">
-      ${d.cz?`<div style="text-align:center;margin-top:14px"><div class="note" style="margin:0">Quantas estrelas a ciência <b>${esc(d.cz.nome)}</b> merece?</div>
-        <div class="pg-stars">${[1,2,3,4,5].map(i=>`<button data-pgs="${i}" class="${i<=(d.stars||0)?"on":""}" title="${i} ${i>1?"estrelas":"estrela"}">★</button>`).join("")}</div>
+    openModal(`<div class="mpad mmid pgmod">
+      <div class="pg-head"><h3>🏁 Card da partida</h3><p>Copie e cole no Discord ou no WhatsApp, ou baixe a imagem.</p></div>
+      <div class="pg-frame"><img class="pg-card" src="${url}" alt="Card da partida"></div>
+      ${d.cz?`<div class="pg-rate"><div class="pg-q">Quantas estrelas a ciência <b>${esc(d.cz.nome)}</b> merece?</div>
+        <div class="pg-stars">${[1,2,3,4,5].map(i=>`<button data-pgs="${i}" class="${i<=(d.stars||0)?"on":""}" title="${i} ${i>1?"estrelas":"estrela"}" aria-label="${i} ${i>1?"estrelas":"estrela"}">★</button>`).join("")}</div>
         ${r&&r.n?`<small class="muted">Média: ★ ${r.avg.toFixed(1).replace(".",",")} (${r.n} ${r.n>1?"notas":"nota"})</small>`:""}</div>`:""}
-      <div style="display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap">
-        <button class="btn gold" id="pgCopy">📋 Copiar imagem</button><button class="btn" id="pgSave">💾 Baixar imagem</button></div>`);
+      <div class="pg-actions"><button class="btn gold" id="pgCopy">📋 Copiar imagem</button><button class="btn" id="pgSave">💾 Baixar imagem</button></div>
+    </div>`);
     document.querySelectorAll("[data-pgs]").forEach(b=>b.onclick=()=>{ d.stars=+b.dataset.pgs; setStars(d.cz.id, d.stars); refreshLibIfOpen(); if(current) renderResults(false); toast(`⭐ ${d.stars} ${d.stars>1?"estrelas":"estrela"} pra ${d.cz.nome}`); render(); });
     const errMsg=e=>String(e&&e.message||e||"erro");
     $("#pgCopy").onclick=async()=>{
@@ -4197,6 +4207,9 @@ $("#admSave").onclick=async()=>{
 /* ============ NOVIDADES ============ */
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
+  { id:"2026-12-26b", date:"26 de dezembro", items:[
+    ["🏁","<b>Card da partida</b> mais arrumado: a janela tem respiro nas bordas, o botão de fechar não fica mais em cima da imagem e as estrelas e os botões ficaram organizados embaixo."],
+  ]},
   { id:"2026-12-26a", date:"26 de dezembro", items:[
     ["🔧","<b>Escolha livre na seleção</b>: a janelinha e o celular importam a build do op.gg do campeão na rota que o LoL te deu, em vez de dizer que não tem build."],
   ]},
