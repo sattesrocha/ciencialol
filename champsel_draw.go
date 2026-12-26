@@ -79,7 +79,11 @@ func renderSel(v selView, scale float64, minimized bool) (*image.RGBA, []ovHit) 
 	if sug {
 		// você escolheu no LoL um campeão sem ciência sorteada: as ciências dele, prontas pra importar
 		c.icon(scout.iconOf(v.MyChamp), pad, y, px(20), edge)
-		c.text(pad+px(26), y+px(15), c.fit("Ciências de "+v.SuggName, 12.5, true, w-2*pad-px(26)), 12.5, ovGold, true)
+		title := "Ciências de " + v.SuggName
+		if len(v.Sugg) == 1 && strings.HasPrefix(v.Sugg[0].ID, "opgg:") {
+			title = "Sem ciência de " + v.SuggName + ": op.gg"
+		}
+		c.text(pad+px(26), y+px(15), c.fit(title, 12.5, true, w-2*pad-px(26)), 12.5, ovGold, true)
 		y += px(28)
 		if cien != nil && cien.Key > 0 {
 			c.text(pad, y+px(8), c.fit("A sorteada ("+cien.Nome+") é de outro campeão", 10.5, false, w-2*pad), 10.5, ovDim, false)
