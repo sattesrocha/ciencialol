@@ -3648,7 +3648,9 @@ $("#staffBtn").onclick=()=>{
 };
 // ---- aba Celular (controle remoto) ----
 const CEL={t:0, busy:false};
-function remoteCienciaKey(){ if(!current) return ""; const i=current.picks.findIndex(p=>isMine(p,current)); if(i<0) return ""; const p=current.picks[i]; return `${current.ts}|${p.id}|${cardChamp(p)}|${p.part||0}`; }
+let SEL_LAST_POS=""; // rota que o LoL deu pra você na seleção (pra build do op.gg da escolha livre)
+function remoteCienciaKey(){ if(!current) return ""; const i=current.picks.findIndex(p=>isMine(p,current)); if(i<0) return ""; const p=current.picks[i]; const c=byId(p.id);
+  return `${current.ts}|${p.id}|${cardChamp(p)}|${p.part||0}`+(c&&(c.manual||!lcuBuildOf(c,cardChamp(p)))?`|${SEL_LAST_POS}`:""); }
 let REMOTE_CZ="";
 async function syncRemoteCiencia(){
   if(!window.remoteSetCiencia) return;
@@ -3658,6 +3660,15 @@ async function syncRemoteCiencia(){
   const ck=(CHAMPS.find(x=>x.id===cid(champ))||{}).key||0;
   let payload="";
   try{ const vb=lcuBuildOf(c, champ); if(vb){ const pl=await FLBDD.toLCU(vb, champ, `${c.nome}`.slice(0,75)); pl.flash=flashOf(p.player); if(pl.page||pl.spells||(pl.blocks||[]).length) payload=JSON.stringify(pl); } }catch(e){}
+  // escolha livre (ou ciência sem build): usa a build do op.gg desse campeão na sua rota
+  if(!payload && window.opggChampBuild && c){
+    const ok=["top","jungle","mid","adc","sup"];
+    const pos=SEL_POS[SEL_LAST_POS] || (ok.includes(p.role)?p.role:"") || (!c.manual?(c.roles||[]).find(r=>ok.includes(r)):"") || "";
+    if(pos){ try{ const ch=champOf(champ); await FLBDD.loadDD();
+      const b=await limiteMs(window.opggChampBuild(ch.name, ch.id, pos), 40000, "op.gg demorou");
+      if(b && REMOTE_CZ===k){ const pl=extToLCU({...b, champKey:ch.key}, ch); pl.flash=flashOf(p.player); payload=JSON.stringify(pl); }
+    }catch(e){} }
+  }
   if(REMOTE_CZ!==k) return;
   try{ await window.remoteSetCiencia(JSON.stringify({key:ck, champ, nome:c.nome, payload})); }catch(e){}
 }
@@ -3731,6 +3742,7 @@ async function selDock(){
   let v; try{ v=await window.selView(); }catch(e){ return; }
   let box=$("#selDock");
   const cz=v&&v.ciencia&&v.ciencia.key>0?v.ciencia:null;
+  if(v && v.active && v.myPos) SEL_LAST_POS=v.myPos; else if(v && !v.active) SEL_LAST_POS="";
   const free = v && v.active && v.myChamp>0 && (!cz || cz.key!==v.myChamp); // escolheu um campeão sem ciência sorteada pra ele
   if(free) selSuggestFor(v.myChamp);
   if(!v || !v.active || (!cz && !v.enemyId && !free)){ if(box) box.remove(); return; }
@@ -4185,6 +4197,9 @@ $("#admSave").onclick=async()=>{
 /* ============ NOVIDADES ============ */
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
+  { id:"2026-12-26a", date:"26 de dezembro", items:[
+    ["🔧","<b>Escolha livre na seleção</b>: a janelinha e o celular importam a build do op.gg do campeão na rota que o LoL te deu, em vez de dizer que não tem build."],
+  ]},
   { id:"2026-12-25d", date:"25 de dezembro", items:[
     ["⚡","<b>App mais leve</b>: com o Ciência LOL atrás de outra janela ou minimizado, a neve e as animações param e o app quase não usa o PC. Voltou pra ele, tudo volta a se mexer."],
   ]},

@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"strings"
 )
 
 func renderSel(v selView, scale float64, minimized bool) (*image.RGBA, []ovHit) {
@@ -110,7 +111,14 @@ func renderSel(v selView, scale float64, minimized bool) (*image.RGBA, []ovHit) 
 		by := y + isz + px(8)
 		switch {
 		case cien.Payload == "":
-			c.text(pad, by+px(18), "Essa ciência não tem build pra importar.", 11.5, ovDim, false)
+			msg := "Essa ciência não tem build pra importar."
+			if strings.Contains(cien.Nome, "escolha livre") {
+				msg = "Buscando a build do op.gg…"
+				if v.MyPos == "" {
+					msg = "Sem rota definida: importe pelo app."
+				}
+			}
+			c.text(pad, by+px(18), msg, 11.5, ovDim, false)
 		case v.Imported:
 			c.selButton(pad, by, w-2*pad, px(30), "Build no LoL", "", true)
 		case v.Importing:
