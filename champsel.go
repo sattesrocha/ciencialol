@@ -539,8 +539,8 @@ func (s *champSel) paint() {
 	if l := cw.X - cw.ScreenL - gap; l > room {
 		room = l
 	}
-	if need := 300 * scale; float64(room) < need && float64(room) >= 300*0.75 {
-		scale = float64(room) / 300
+	if need := selBaseW * scale; float64(room) < need && float64(room) >= selBaseW*0.75 {
+		scale = float64(room) / selBaseW
 	}
 	img, hits := renderSel(v, scale, min)
 	if img == nil {

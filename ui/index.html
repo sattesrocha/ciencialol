@@ -732,7 +732,7 @@ a.lnk{color:var(--gold);cursor:pointer;text-decoration:underline}
 .hfilters{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .hpick .icon{width:26px;height:26px;border-radius:6px;border-width:1px}
 .res-w{color:var(--green);font-weight:700}.res-l{color:var(--red);font-weight:700}.res-n{color:var(--dim)}
-.seldock{position:fixed;right:18px;bottom:18px;width:300px;z-index:60;background:var(--panel2);border:1px solid var(--gold3);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.55);font-size:13px;overflow:hidden}
+.seldock{position:fixed;right:18px;bottom:18px;width:340px;z-index:60;background:var(--panel2);border:1px solid var(--gold3);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.55);font-size:13px;overflow:hidden}
 .seldock.remind{border-color:#eb6e6e;box-shadow:0 0 0 2px #eb6e6e55,0 12px 34px rgba(0,0,0,.55)}
 .seldock .sd-h{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid #ffffff14;color:var(--gold);font-weight:700;letter-spacing:.4px;cursor:pointer}
 .seldock .sd-h small{color:var(--muted);font-weight:400;margin-left:6px}
@@ -3767,7 +3767,7 @@ async function selDock(){
     h+=`<div class="sd-t">Ciências de ${esc(nm)}</div>`;
     if(cz) h+=`<small class="muted">A sorteada (${esc(cz.nome)}) é de outro campeão</small>`;
     h+= sg.length ? sg.map(x=>`<div class="sd-r">${img(v.myChamp,nm)}<span class="n" style="cursor:pointer" data-sdet="${esc(x.id)}" title="Ver a build">${esc(x.nome)}</span>${
-        v.suggDone===x.nome?`<small style="color:#6fcf73">✓ no LoL</small>`: x.build?`<button class="btn sm gold" data-ssug="${esc(x.id)}" ${v.importing?"disabled":""}>⚡ Importar</button>`:`<small>sem build</small>`}</div>`).join("")
+        v.suggDone===x.nome?`<small style="color:#6fcf73">✓ no LoL</small>`: x.build?`<button class="btn sm gold" data-ssug="${esc(x.id)}" ${v.importing?"disabled":""}>⚡ Importar</button>`:`<small>sem build</small>`}<button class="btn sm ghost" data-sdver="${esc(x.id)}" title="Ver a build">👁</button></div>`).join("")
       : `<small class="muted">Nenhuma ciência de ${esc(nm)} na biblioteca.</small>`;
     h+=`<button class="btn sm" id="sdOpgg">🌐 Build do op.gg</button>`;
   } else if(cz){
@@ -4214,7 +4214,7 @@ $("#admSave").onclick=async()=>{
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
   { id:"2026-12-26c", date:"26 de dezembro", items:[
-    ["👁","<b>Ver build</b>: na janelinha ao lado do LoL, o botão <b>Ver build</b> abre aqui no app a build completa da ciência (runas, itens e a ideia). Nas ciências sugeridas, é só clicar no nome."],
+    ["👁","<b>Ver build</b>: na janelinha ao lado do LoL, o botão <b>Ver build</b> abre aqui no app a build completa da ciência (runas, itens e a ideia). As ciências sugeridas têm <b>Importar</b> e <b>Ver</b> em cada uma."],
   ]},
   { id:"2026-12-26b", date:"26 de dezembro", items:[
     ["🏁","<b>Card da partida</b> mais arrumado: a janela tem respiro nas bordas, o botão de fechar não fica mais em cima da imagem e as estrelas e os botões ficaram organizados embaixo."],

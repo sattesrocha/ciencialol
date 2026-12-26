@@ -10,9 +10,11 @@ import (
 	"strings"
 )
 
+const selBaseW = 340 // largura da janelinha (em pixels a 720p de cliente)
+
 func renderSel(v selView, scale float64, minimized bool) (*image.RGBA, []ovHit) {
 	px := func(f float64) int { return int(math.Round(f * scale)) }
-	w := px(300)
+	w := px(selBaseW)
 	if minimized {
 		h := px(34)
 		c := &ovCanvas{img: image.NewRGBA(image.Rect(0, 0, w/2+px(20), h)), s: scale, panels: map[string]image.Rectangle{}}
@@ -84,22 +86,24 @@ func renderSel(v selView, scale float64, minimized bool) (*image.RGBA, []ovHit) 
 			y += px(16)
 		}
 		for _, x := range v.Sugg {
-			bw := px(86)
+			bw := px(86) + px(56) + px(6) // Importar + Ver
 			nm := c.fit(x.Nome, 12.5, true, w-2*pad-bw-px(8))
 			nw := c.textW(nm, 12.5, true)
 			c.text(pad, y+px(18), nm, 12.5, ovTitle, true)
 			// clicar no nome abre a build no app
 			c.box(pad, y+px(22), nw, int(math.Max(1, scale)), 0, 0, color.NRGBA{200, 170, 110, 90}, color.NRGBA{})
 			c.hits = append(c.hits, ovHit{image.Rect(pad, y, pad+nw, y+px(28)), "sel:ver:" + x.ID})
+			ib, iw := w-pad-bw, px(86)
+			c.selGhost(w-pad-px(56), y+px(2), px(56), px(26), "Ver", "sel:ver:"+x.ID)
 			switch {
 			case v.SuggDone == x.Nome:
-				c.selButton(w-pad-bw, y+px(2), bw, px(26), "No LoL", "", true)
+				c.selButton(ib, y+px(2), iw, px(26), "No LoL", "", true)
 			case !x.Build:
-				c.textRight(w-pad, y+px(18), "sem build", 10.5, ovDim, false)
+				c.textRight(ib+iw, y+px(18), "sem build", 10.5, ovDim, false)
 			case v.Importing:
-				c.selButton(w-pad-bw, y+px(2), bw, px(26), "…", "", false)
+				c.selButton(ib, y+px(2), iw, px(26), "…", "", false)
 			default:
-				c.selButton(w-pad-bw, y+px(2), bw, px(26), "Importar", "sel:sug:"+x.ID, false)
+				c.selButton(ib, y+px(2), iw, px(26), "Importar", "sel:sug:"+x.ID, false)
 			}
 			y += px(34)
 		}
