@@ -621,6 +621,12 @@ func (r *remoteApp) autoSelect(cs *rmChampSelect, a rmAuto) {
 	if act == nil || cs.Infinite || cs.Phase != "BAN_PICK" || cs.TimeLeft > float64(a.SecondsLeft) {
 		return
 	}
+	// Você já está com um campeão selecionado (sem travar): o automático não troca pelo da lista.
+	// Só trava o SEU campeão no finzinho, pra a seleção não cair por falta de escolha.
+	hover := act.ChampionID
+	if hover > 0 && cs.TimeLeft > 5 {
+		return
+	}
 	r.mu.Lock() // no máximo uma tentativa a cada 2 s por ação
 	if time.Since(r.acted[act.ID]) < 2*time.Second {
 		r.mu.Unlock()
@@ -653,6 +659,9 @@ func (r *remoteApp) autoSelect(cs *rmChampSelect, a rmAuto) {
 		if c := r.getCiencia(); c != nil {
 			delete(ok, c.Key)
 		}
+	}
+	if hover > 0 && ok[hover] {
+		list = []int{hover}
 	}
 	for _, id := range list {
 		if ok[id] {
@@ -706,7 +715,7 @@ func (r *remoteApp) explainAuto(cs *rmChampSelect, a rmAuto) {
 	case act.Type == "pick" && len(r.pickOrder(a)) == 0:
 		r.addLog("Automático: sem ciência sorteada e com a lista de picks vazia, então ele não vai escolher")
 	default:
-		r.addLog(fmt.Sprintf("Automático: vai %s quando faltarem %ds, se você não agir", what, a.SecondsLeft))
+		r.addLog(fmt.Sprintf("Automático: vai %s quando faltarem %ds, se você não selecionar nenhum campeão (se selecionar e não travar, ele trava o seu no fim do tempo)", what, a.SecondsLeft))
 	}
 }
 
