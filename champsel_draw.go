@@ -42,6 +42,11 @@ func renderSel(v selView, scale float64, minimized bool) (*image.RGBA, []ovHit) 
 		if mu != "" {
 			h += px(28)
 		}
+	} else if len(v.MyThreat) > 0 {
+		h += px(30) + px(30)*len(v.MyThreat) + px(22)
+		if len(v.MyPrey) > 0 {
+			h += px(30)
+		}
 	} else if v.MyPos != "" {
 		h += px(46)
 	}
@@ -177,6 +182,36 @@ func renderSel(v selView, scale float64, minimized bool) (*image.RGBA, []ovHit) 
 			y += px(30)
 		}
 		c.text(pad, y+px(12), "op.gg · taxa de vitória no confronto", 9.5, ovDim, false)
+	case len(v.MyThreat) > 0:
+		// o inimigo da rota ainda não escolheu: quem ganha do SEU campeão nessa rota
+		c.box(pad, y, w-2*pad, int(math.Max(1, scale)), 0, 0, line, line)
+		y += px(8)
+		c.icon(scout.iconOf(v.MyChamp), pad, y, px(20), color.NRGBA{70, 120, 80, 255})
+		c.text(pad+px(26), y+px(15), c.fit("Quem ganha de "+v.MyName, 12.5, true, w-2*pad-px(26)), 12.5, ovGold, true)
+		y += px(30)
+		for _, x := range v.MyThreat {
+			c.icon(scout.iconOf(x.ID), pad, y, px(24), color.NRGBA{150, 50, 50, 255})
+			c.text(pad+px(32), y+px(16), c.fit(x.Name, 12.5, true, px(130)), 12.5, ovTitle, true)
+			c.textRight(w-pad, y+px(16), fmt.Sprintf("%d%%", x.WR), 13, ovRed, true)
+			if x.Play > 0 {
+				c.textRight(w-pad-px(40), y+px(16), fmt.Sprintf("%d jogos", x.Play), 10.5, ovDim, false)
+			}
+			y += px(30)
+		}
+		if len(v.MyPrey) > 0 {
+			c.text(pad, y+px(14), "Você vence:", 11, ovDim, false)
+			xx := pad + px(70)
+			for _, x := range v.MyPrey {
+				c.icon(scout.iconOf(x.ID), xx, y, px(22), color.NRGBA{70, 120, 80, 255})
+				c.text(xx+px(26), y+px(15), fmt.Sprintf("%d%%", x.WR), 11.5, ovGreen, true)
+				xx += px(68)
+			}
+			y += px(30)
+		}
+		c.text(pad, y+px(12), "op.gg · antes do inimigo da rota escolher", 9.5, ovDim, false)
+	case v.MyLoading:
+		c.box(pad, y, w-2*pad, int(math.Max(1, scale)), 0, 0, line, line)
+		c.text(pad, y+px(22), c.fit("Buscando quem ganha de "+v.MyName+"…", 11.5, false, w-2*pad), 11.5, ovDim, false)
 	case v.MyPos != "":
 		c.box(pad, y, w-2*pad, int(math.Max(1, scale)), 0, 0, line, line)
 		c.text(pad, y+px(22), "Counters: esperando o inimigo da sua rota", 11.5, ovDim, false)

@@ -45,9 +45,12 @@ type selView struct {
 	Avoid        []selCounter `json:"avoid"` // campeões que o inimigo vence
 	Status       string       `json:"status"`
 	// sem ciência sorteada (ou sorteada pra outro campeão): ciências do campeão que você escolheu no LoL
-	Sugg     []selSug `json:"sugg,omitempty"`
-	SuggName string   `json:"suggName,omitempty"`
-	SuggDone string   `json:"suggDone,omitempty"` // nome da que já foi pro LoL
+	MyThreat  []selCounter `json:"myThreat,omitempty"` // quem ganha do seu campeão na sua rota
+	MyPrey    []selCounter `json:"myPrey,omitempty"`   // quem o seu campeão vence
+	MyLoading bool         `json:"myLoading,omitempty"`
+	Sugg      []selSug     `json:"sugg,omitempty"`
+	SuggName  string       `json:"suggName,omitempty"`
+	SuggDone  string       `json:"suggDone,omitempty"` // nome da que já foi pro LoL
 }
 
 type selSug struct {
@@ -309,6 +312,36 @@ func (s *champSel) step(phase string, cfg ovConfig) {
 			}
 			scout.ensureIconIDs(c, ids)
 		}
+	}
+	// antes do inimigo da rota aparecer: quem ganha (e quem perde) do campeão que você escolheu,
+	// mesmo só passando o mouse
+	if pos != "" && v.MyChamp > 0 && v.EnemyID == 0 {
+		if alias := scout.aliasOf(c, v.MyChamp); alias != "" {
+			k := alias + "|" + pos
+			s.mu.Lock()
+			ct, ok := s.ctr[k]
+			busy := s.ctrBusy[k]
+			if !ok && !busy {
+				s.ctrBusy[k] = true
+			}
+			s.mu.Unlock()
+			if !ok && !busy {
+				go s.fetchCtr(k, scout.champName(c, v.MyChamp), alias, pos)
+			}
+			if ct != nil {
+				v.MyThreat, v.MyPrey = ct.Weak, ct.Strong
+				var ids []int
+				for _, x := range append(append([]selCounter{}, ct.Weak...), ct.Strong...) {
+					ids = append(ids, x.ID)
+				}
+				scout.ensureIconIDs(c, ids)
+			} else if !ok {
+				v.MyLoading = true
+			}
+		}
+	}
+	if v.MyChamp > 0 {
+		scout.ensureIconIDs(c, []int{v.MyChamp})
 	}
 	if cien != nil && cien.Key > 0 {
 		scout.ensureIconIDs(c, []int{cien.Key})

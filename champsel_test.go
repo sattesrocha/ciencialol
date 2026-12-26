@@ -117,7 +117,9 @@ func TestBestMoment(t *testing.T) {
 func TestRenderSelSugg(t *testing.T) {
 	v := selView{Active: true, MyPos: "Atirador", MyChamp: 18, ImportOnLock: true,
 		Sugg:     []selSug{{ID: "a", Nome: "Tristana Bombardeira", Champ: "Tristana", Build: true}, {ID: "b", Nome: "Tristana Suporte Explosiva", Champ: "Tristana", Build: true}, {ID: "c", Nome: "Tristana Tanque", Champ: "Tristana"}},
-		SuggName: "Tristana", SuggDone: "Tristana Bombardeira"}
+		SuggName: "Tristana", SuggDone: "Tristana Bombardeira", MyName: "Tristana",
+		MyThreat: []selCounter{{ID: 1, Name: "Draven", WR: 54, Play: 900}, {ID: 2, Name: "Lucian", WR: 53, Play: 1200}, {ID: 3, Name: "Varus", WR: 52, Play: 800}},
+		MyPrey:   []selCounter{{ID: 4, Name: "Jinx", WR: 55}, {ID: 5, Name: "Aphelios", WR: 54}, {ID: 6, Name: "Zeri", WR: 53}}}
 	img, hits := renderSel(v, 1, false)
 	if img == nil || len(hits) < 3 {
 		t.Fatal("sem botões", len(hits))

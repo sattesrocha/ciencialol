@@ -3760,7 +3760,13 @@ async function selDock(){
     h+=`<div class="sd-t">Counters contra ${esc(v.enemyName)}</div>`;
     h+=beat.map(x=>`<div class="sd-r${x.pickable?"":" off"}">${img(x.id,x.name)}<span class="n">${esc(x.name)}</span><small>${x.pickable?(x.play?x.play+" jogos":""):"você não tem"}</small>${selWr(x.wr,true)}</div>`).join("");
     if(avoid.length) h+=`<div class="sd-av">Ele vence: ${avoid.map(x=>`<span>${img(x.id,x.name)}${x.wr}%</span>`).join("")}</div>`;
-  } else if(v.myPos) h+=`<small class="muted">Counters: esperando o inimigo da sua rota travar</small>`;
+  } else if((v.myThreat||[]).length){
+    const nm=v.myName||(CHAMP_BY_KEY[v.myChamp]||{}).name||"";
+    h+=`<div class="sd-t">Quem ganha de ${esc(nm)}</div>`;
+    h+=v.myThreat.map(x=>`<div class="sd-r">${img(x.id,x.name)}<span class="n">${esc(x.name)}</span><small>${x.play?x.play+" jogos":""}</small><b style="color:#eb6e6e">${x.wr}%</b></div>`).join("");
+    if((v.myPrey||[]).length) h+=`<div class="sd-av">Você vence: ${v.myPrey.map(x=>`<span style="color:#6fcf73">${img(x.id,x.name)}${x.wr}%</span>`).join("")}</div>`;
+  } else if(v.myLoading) h+=`<small class="muted">Buscando quem ganha de ${esc(v.myName||"")}…</small>`;
+  else if(v.myPos) h+=`<small class="muted">Counters: escolha um campeão ou espere o inimigo da sua rota</small>`;
   h+=`</div>`;
   if(box.innerHTML!==h) box.innerHTML=h;
   $("#sdHead").onclick=()=>{ SEL_MIN=!SEL_MIN; selDock(); };
@@ -4166,6 +4172,9 @@ $("#admSave").onclick=async()=>{
 /* ============ NOVIDADES ============ */
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
+  { id:"2026-12-25b", date:"25 de dezembro", items:[
+    ["⚔️","<b>Counters antes do inimigo escolher</b>: assim que você passa o mouse num campeão, a seleção mostra quem ganha dele na sua rota e quem ele vence. Quando o inimigo da rota trava, troca pros counters contra ele."],
+  ]},
   { id:"2026-12-25a", date:"25 de dezembro", items:[
     ["🧪","<b>Escolheu no LoL sem sortear?</b> A janelinha e o painel do app mostram as ciências daquele campeão, com o botão de importar. No app dá pra abrir a build de cada uma e também a build do op.gg pra rota."],
   ]},
