@@ -386,6 +386,7 @@ type overlayApp struct {
 	prices    map[int]int
 	items     map[int]ovItemInfo
 	invAt     map[int]time.Time // quando cada item entrou no seu inventário nesta partida
+	lastCore  string
 	spike     ovSpike
 	avg       ovAvg
 	avgDone   bool
@@ -722,6 +723,7 @@ func (o *overlayApp) reset() {
 	o.spike = ovSpike{}
 	o.invAt = nil
 	setGameSet(nil)
+	setGameOpgg(nil)
 	o.mu.Unlock()
 }
 
@@ -887,6 +889,10 @@ func (o *overlayApp) step() time.Duration {
 		}
 		if cfg.Core {
 			f.Core = core
+		}
+		if k := coreKey(core); k != o.lastCore {
+			o.lastCore = k
+			diag("overlay: fechando item: %s", k)
 		}
 		if me := d.me(); cfg.Death && me != nil && me.IsDead && core != nil { // só se está montando um item
 			f.Dead, f.Respawn, f.DeathCore = true, me.RespawnTimer, core
@@ -1081,6 +1087,7 @@ func (o *overlayApp) ensureGameData(d *ldAll) {
 				})
 				return
 			}
+			setGameOpgg(append(append([]int(nil), b.Boots...), b.Items...))
 			o.mu.Lock()
 			o.skills = b.Skills
 			o.mu.Unlock()

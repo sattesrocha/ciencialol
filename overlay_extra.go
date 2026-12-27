@@ -66,6 +66,24 @@ func gameSet() []int {
 	return append([]int(nil), curSet.items...)
 }
 
+// itens mais comprados com o seu campeão (op.gg), pra desempatar quando a peça serve pra vários
+var curOpgg struct {
+	sync.Mutex
+	items []int
+}
+
+func setGameOpgg(ids []int) {
+	curOpgg.Lock()
+	curOpgg.items = ids
+	curOpgg.Unlock()
+}
+
+func gameOpgg() []int {
+	curOpgg.Lock()
+	defer curOpgg.Unlock()
+	return append([]int(nil), curOpgg.items...)
+}
+
 func setGameSet(ids []int) {
 	curSet.Lock()
 	curSet.items = ids
@@ -274,6 +292,7 @@ func calcCore(d *ldAll, items map[int]ovItemInfo, at ...map[int]time.Time) *ovCo
 	if len(build) == 0 {
 		build = buildFor(me)
 	}
+	build = append(build, gameOpgg()...) // depois da sua build, os mais comprados do op.gg
 	for i, id := range build {
 		if _, ok := inBuild[id]; !ok {
 			inBuild[id] = i + 1
@@ -710,4 +729,11 @@ func ciencialolSetItems(c *lcuConn, champID int) []int {
 		}
 	}
 	return ids
+}
+
+func coreKey(c *ovCore) string {
+	if c == nil {
+		return "nenhum"
+	}
+	return fmt.Sprintf("%s (%d)", c.Name, c.ID)
 }
