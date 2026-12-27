@@ -3,6 +3,7 @@ package main
 import (
 	"image/png"
 	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -80,10 +81,15 @@ func TestCoreLastBought(t *testing.T) {
 	t0 := time.Now()
 	at := map[int]time.Time{3070: t0.Add(-10 * time.Minute), 1036: t0}
 	cr := calcCore(&d, items, at)
-	// a Espada serve igual pro Cutelo e pro Eclipse: não chuta
-	if cr != nil {
-		t.Fatalf("não devia chutar: %+v", cr)
+	// a Espada serve igual pro Cutelo e pro Eclipse: não chuta, pede pra escolher
+	if cr == nil || cr.ID != 0 || len(cr.Options) != 2 {
+		t.Fatalf("devia pedir escolha: %+v", cr)
 	}
+	setCorePin(3071) // clicou no Cutelo
+	if cr = calcCore(&d, items, at); cr == nil || cr.ID != 3071 || !cr.Pinned {
+		t.Fatalf("travado: %+v", cr)
+	}
+	setCorePin(0)
 	// a Lágrima (antiga) não puxa a Aproximação
 	d.AllPlayers[0].Items = append(d.AllPlayers[0].Items, ldItem{ItemID: 1037})
 	at[1037] = t0.Add(time.Second)
@@ -145,6 +151,21 @@ func TestRenderExtras(t *testing.T) {
 	f.Dead, f.Respawn, f.DeathCore = true, 23.4, cr
 	img, _, _ = renderOverlayHits(f)
 	fo, _ = os.Create(os.TempDir() + "/ov_death.png")
+	png.Encode(fo, img)
+	fo.Close()
+	f.Dead, f.DeathCore = false, nil
+	f.Core = &ovCore{Options: []ovCoreOpt{{3071, "Cutelo Negro", ""}, {6692, "Eclipse", ""}, {6673, "Fome Eterna", ""}}}
+	img, hits, _ = renderOverlayHits(f)
+	np := 0
+	for _, h := range hits {
+		if strings.HasPrefix(h.Action, "pin:") {
+			np++
+		}
+	}
+	if np != 3 {
+		t.Fatal("sem ícones pra escolher", np)
+	}
+	fo, _ = os.Create(os.TempDir() + "/ov_choice.png")
 	png.Encode(fo, img)
 	fo.Close()
 	f.Min = map[string]bool{"timers": true, "death": true}

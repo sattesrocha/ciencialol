@@ -19,7 +19,7 @@ import (
 )
 
 // AppVersion é a versão deste executável. Suba a cada versão publicada.
-const AppVersion = "3.38"
+const AppVersion = "3.39"
 
 // ManifestDocID é um Google Doc fixo ("qualquer pessoa com o link") com duas linhas:
 //

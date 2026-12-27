@@ -38,11 +38,37 @@ type ovItemInfo struct {
 }
 
 type ovCore struct {
-	ID     int
-	Name   string
-	Remain int // ouro que falta no item (descontando as partes que você já tem)
-	Gold   int // ouro na mão
-	Icon   string
+	ID      int // 0 = você precisa escolher entre as Options
+	Name    string
+	Remain  int // ouro que falta no item (descontando as partes que você já tem)
+	Gold    int // ouro na mão
+	Icon    string
+	Pinned  bool        // escolhido por você (clique)
+	Options []ovCoreOpt // itens possíveis com as peças que você tem
+}
+
+type ovCoreOpt struct {
+	ID   int
+	Name string
+	Icon string
+}
+
+// item travado com um clique no painel (vale até fechar o item ou vender as peças)
+var corePin struct {
+	sync.Mutex
+	id int
+}
+
+func setCorePin(id int) {
+	corePin.Lock()
+	corePin.id = id
+	corePin.Unlock()
+}
+
+func getCorePin() int {
+	corePin.Lock()
+	defer corePin.Unlock()
+	return corePin.id
 }
 
 type ovAlert struct {
@@ -263,6 +289,15 @@ func calcCore(d *ldAll, items map[int]ovItemInfo, at ...map[int]time.Time) *ovCo
 		}
 		return m
 	}
+	// item travado por você
+	if pin := getCorePin(); pin > 0 {
+		it, ok := items[pin]
+		v := ownedValue(pin, items, inv())
+		if ok && have[pin] == 0 && v > 0 {
+			return &ovCore{ID: pin, Name: it.Name, Remain: max(0, it.Total-v), Gold: int(d.ActivePlayer.CurrentGold), Icon: it.Icon, Pinned: true}
+		}
+		setCorePin(0) // fechou o item ou vendeu as peças
+	}
 	// peça mais nova: item do inventário que ainda vira outro (componente)
 	latest, latestAt := 0, time.Time{}
 	for id := range have {
@@ -346,9 +381,17 @@ func calcCore(d *ldAll, items map[int]ovItemInfo, at ...map[int]time.Time) *ovCo
 		}
 		return a.id < b.id
 	})
-	// dúvida de verdade (duas opções iguais e nenhuma na build): melhor não mostrar do que mostrar errado
-	if len(cs) > 1 && cs[0].trip == cs[1].trip && cs[0].val == cs[1].val && cs[0].order == 0 && cs[1].order == 0 {
-		return nil
+	// as peças servem igual pra mais de um item: você escolhe (clique no painel), nada de chute
+	if len(cs) > 1 && cs[0].trip == cs[1].trip && cs[0].val == cs[1].val {
+		c := &ovCore{Gold: int(d.ActivePlayer.CurrentGold)}
+		for _, x := range cs {
+			if x.trip != cs[0].trip || x.val != cs[0].val || len(c.Options) == 4 {
+				break
+			}
+			it := items[x.id]
+			c.Options = append(c.Options, ovCoreOpt{x.id, it.Name, it.Icon})
+		}
+		return c
 	}
 	pick, val := cs[0].id, cs[0].val
 	it := items[pick]
@@ -569,6 +612,10 @@ func fmtThousands(n int) string {
 
 func (c *ovCanvas) drawCore(f ovFrame) {
 	cr := f.Core
+	if cr.ID == 0 && len(cr.Options) > 0 {
+		c.drawCoreChoice(f)
+		return
+	}
 	w, head, pad := c.px(236), c.px(26), c.px(10)
 	isz := c.px(38)
 	h := head + pad + isz + pad
@@ -581,9 +628,35 @@ func (c *ovCanvas) drawCore(f ovFrame) {
 	iy := y + head + pad
 	c.icon(itemIcon(cr.Icon), x+pad, iy, isz, color.NRGBA{120, 90, 40, 220})
 	tx := x + pad + isz + c.px(10)
-	c.text(tx, iy+c.px(15), c.fit(cr.Name, 12.5, true, x+w-pad-tx), 12.5, ovTitle, true)
+	c.text(tx, iy+c.px(15), c.fit(cr.Name, 12.5, true, x+w-pad-tx-c.px(18)), 12.5, ovTitle, true)
 	line, col := coreLine(cr)
 	c.text(tx, iy+c.px(33), line, 11.5, col, true)
+	if cr.Pinned { // trocar: solta o item escolhido
+		c.button(x+w-pad-bs+c.px(4), iy+c.px(3), bs, "×", "unpin:core")
+	}
+}
+
+// as peças servem pra vários itens: mostra os ícones pra você clicar no que está montando
+func (c *ovCanvas) drawCoreChoice(f ovFrame) {
+	cr := f.Core
+	n := len(cr.Options)
+	isz, gap, pad, head := c.px(40), c.px(8), c.px(10), c.px(26)
+	w := max(c.px(236), 2*pad+n*isz+(n-1)*gap)
+	h := head + pad + isz + c.px(20) + pad
+	x, y := c.place(f, "core", f.W-w-c.px(16), int(0.30*float64(f.H)), w, h)
+	c.panel(x, y, w, h, head)
+	c.hits = append(c.hits, ovHit{image.Rect(x, y, x+w, y+head), "drag:core"})
+	c.text(x+pad, y+c.px(17.5), "Qual item você está fechando?", 12, ovGold, true)
+	bs := c.px(16)
+	c.button(x+w-pad-bs+c.px(4), y+(head-bs)/2, bs, "–", "min:core")
+	ix := x + (w-(n*isz+(n-1)*gap))/2
+	iy := y + head + pad
+	for _, o := range cr.Options {
+		c.icon(itemIcon(o.Icon), ix, iy, isz, color.NRGBA{200, 170, 110, 230})
+		c.hits = append(c.hits, ovHit{image.Rect(ix, iy, ix+isz, iy+isz), "pin:" + strconv.Itoa(o.ID)})
+		ix += isz + gap
+	}
+	c.textCenter(x+w/2, iy+isz+c.px(15), "clique no item", 10.5, ovDim, false)
 }
 
 func (c *ovCanvas) drawTimers(f ovFrame) {
@@ -734,6 +807,13 @@ func ciencialolSetItems(c *lcuConn, champID int) []int {
 func coreKey(c *ovCore) string {
 	if c == nil {
 		return "nenhum"
+	}
+	if c.ID == 0 {
+		var n []string
+		for _, o := range c.Options {
+			n = append(n, o.Name)
+		}
+		return "escolha entre " + strings.Join(n, ", ")
 	}
 	return fmt.Sprintf("%s (%d)", c.Name, c.ID)
 }

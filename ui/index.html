@@ -3959,7 +3959,7 @@ const OV_SECTIONS=[
   {t:"⏳ Tela de carregamento", d:"Enquanto a partida carrega.", items:[
     ["loading","Análise da partida","Os 10 jogadores em cima dos cards do LoL: elo, últimas partidas, KDA, duo e selos. Também a animação de entrada."]]},
   {t:"📊 Painéis da partida", d:"Ficam no canto; segure o título pra mover e use o – pra minimizar.", items:[
-    ["core","Fechando item","Quando você começa a comprar as partes de um item: qual é e quanto ouro falta pra fechar."],
+    ["core","Fechando item","Quando você começa a comprar as partes de um item: qual é e quanto ouro falta pra fechar. Se as peças servirem pra mais de um item, clique no que você está montando."],
     ["death","Tela de morte","Enquanto você está morto e montando um item: em quanto tempo renasce e o ouro que falta. Fica no canto, não no meio."],
     ["timers","Dragão, Arauto e Barão","Tempo pro próximo de cada um, sem abrir o placar."],
     ["metrics","Desempenho","Farm, ouro, visão e participação, comparando com a sua média."],
@@ -4258,6 +4258,9 @@ $("#admSave").onclick=async()=>{
 /* ============ NOVIDADES ============ */
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
+  { id:"2026-12-27i", date:"27 de dezembro", items:[
+    ["🖱️","<b>Fechando item: você escolhe</b>. Se as peças servem pra mais de um item, o painel mostra os ícones e você clica no que está montando. Ele fica travado nesse item até você fechar ou vender as peças (o × solta)."],
+  ]},
   { id:"2026-12-27h", date:"27 de dezembro", items:[
     ["🔧","<b>Fechando item</b> volta a aparecer quando a peça serve pra vários itens: desempata pela sua build e pelos itens mais comprados com o seu campeão (op.gg)."],
   ]},

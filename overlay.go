@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -482,6 +483,18 @@ func (o *overlayApp) press(x, y int) {
 	}
 	c := o.cfg
 	kind, name, _ := strings.Cut(act, ":")
+	if kind == "pin" || kind == "unpin" { // "Fechando item": você escolheu (ou soltou) o item
+		id, _ := strconv.Atoi(name)
+		if kind == "unpin" {
+			id = 0
+		}
+		setCorePin(id)
+		o.lastSig = ""
+		o.mu.Unlock()
+		diag("overlay: fechando item escolhido: %d", id)
+		o.poke()
+		return
+	}
 	if kind == "drag" || kind == "tab" {
 		o.drag = &ovDrag{name: name, tab: kind == "tab", start: image.Pt(x, y), origin: o.panels[name].Min, at: time.Now()}
 		o.mu.Unlock()
@@ -722,6 +735,7 @@ func (o *overlayApp) reset() {
 	o.introDone, o.introGG, o.seenLive = false, false, false
 	o.spike = ovSpike{}
 	o.invAt = nil
+	setCorePin(0)
 	setGameSet(nil)
 	setGameOpgg(nil)
 	o.mu.Unlock()
@@ -895,7 +909,10 @@ func (o *overlayApp) step() time.Duration {
 			diag("overlay: fechando item: %s", k)
 		}
 		if me := d.me(); cfg.Death && me != nil && me.IsDead && core != nil { // só se está montando um item
-			f.Dead, f.Respawn, f.DeathCore = true, me.RespawnTimer, core
+			f.Dead, f.Respawn = true, me.RespawnTimer
+			if core.ID > 0 {
+				f.DeathCore = core
+			}
 		}
 		tm := calcTimers(d)
 		if cfg.Timers {
@@ -1141,7 +1158,10 @@ func (f ovFrame) sig() string {
 	}
 	fmt.Fprintf(&b, "t%d|s%s%d|%v%v|%v", f.TeamDiff/50, f.Skill, f.Level, f.MinMetrics, f.MinItems, f.Pos)
 	if f.Core != nil {
-		fmt.Fprintf(&b, "|c%d/%d/%v", f.Core.ID, f.Core.Remain, f.Core.Gold >= f.Core.Remain)
+		fmt.Fprintf(&b, "|c%d/%d/%v/%v/%d", f.Core.ID, f.Core.Remain, f.Core.Gold >= f.Core.Remain, f.Core.Pinned, len(f.Core.Options))
+		for _, op := range f.Core.Options {
+			fmt.Fprintf(&b, ",%d", op.ID)
+		}
 		if f.Core.Gold < f.Core.Remain {
 			fmt.Fprintf(&b, "/%d", (f.Core.Remain-f.Core.Gold)/25)
 		}
