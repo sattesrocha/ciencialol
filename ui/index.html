@@ -782,6 +782,11 @@ html.idle *,html.idle *::before,html.idle *::after{animation-play-state:paused!i
 .ovsec .opt small{display:block;margin-top:2px}
 .ovopt.dis{opacity:.45}
 @media (max-width:900px){.ovgrid{grid-template-columns:1fr}}
+.admov{display:flex;flex-direction:column;gap:8px}
+.admovr{display:grid;grid-template-columns:220px 1fr;gap:8px;align-items:start}
+.admovr.sec{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.admovr.sec .admovt{font-weight:700;color:var(--gold2)}
+.admovr textarea{min-height:40px}
 .toast{white-space:pre-line;max-width:min(680px,90vw);text-align:center;position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--panel2);border:1px solid var(--gold3);padding:11px 18px;border-radius:11px;opacity:0;transition:.25s;z-index:99;pointer-events:none;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .toast.on{opacity:1;transform:translateX(-50%)}
 .note{font-size:12px;color:var(--dim);margin-top:16px;line-height:1.5}
@@ -1730,6 +1735,10 @@ function sanitizeCfg(o){
   if(o.aviso && o.aviso.text) out.aviso={ text:str(o.aviso.text,600), at:+o.aviso.at||0 };
   const pr=arr(o.prendas,60,240), su=arr(o.supremas,40,300); if(pr.length) out.prendas=pr; if(su.length) out.supremas=su;
   if(o.flags && typeof o.flags==="object") out.flags={ prendas:o.flags.prendas!==false, lcu:o.flags.lcu!==false, stats:o.flags.stats!==false, digo:o.flags.digo!==false };
+  if(o.ovtxt && typeof o.ovtxt==="object"){ const ot={}; // legendas da aba Overlay (editadas no Admin)
+    for(const [k,v] of Object.entries(o.ovtxt).slice(0,60)){ if(!/^[a-zA-Z0-9_]{1,24}$/.test(k) || !v || typeof v!=="object") continue;
+      const e={}; if(v.t) e.t=str(v.t,80); if(v.d) e.d=str(v.d,300); if(e.t||e.d) ot[k]=e; }
+    if(Object.keys(ot).length) out.ovtxt=ot; }
   if(Array.isArray(o.news)) out.news=o.news.slice(0,80).map(d=>({ id:str(d.id,40), date:str(d.date,40), hidden:!!d.hidden||!!d.removed, ...(d.removed?{removed:true}:{}),
     items:(Array.isArray(d.items)?d.items:[]).slice(0,20).map(it=>[str(it[0],8)||"•", str(it[1],800)]) })).filter(d=>d.id);
   return out;
@@ -1743,6 +1752,7 @@ function applyCfg(){
   if(R.mode) renderOnline(true);
   renderNews(); refreshNewsBadge();
   if(current) renderResults(false);
+  if($("#v-overlay") && $("#v-overlay").classList.contains("on")) renderOverlayMenu();
 }
 function renderAviso(){
   const b=$("#avisoBox"); if(!b) return; const a=CFG.aviso;
@@ -3960,7 +3970,7 @@ const OV_SECTIONS=[
     ["loading","Análise da partida","Os 10 jogadores em cima dos cards do LoL: elo, últimas partidas, KDA, duo e selos. Também a animação de entrada."]]},
   {t:"📊 Painéis da partida", d:"Ficam no canto; segure o título pra mover e use o – pra minimizar.", items:[
     ["core","Fechando item","Quando você começa a comprar as partes de um item: qual é e quanto ouro falta pra fechar. Se as peças servirem pra mais de um item, clique no que você está montando."],
-    ["death","Tela de morte","Enquanto você está morto e montando um item: em quanto tempo renasce e o ouro que falta. Fica no canto, não no meio."],
+    ["death","Tela de morte","Enquanto você está morto e montando um item: em quanto tempo renasce e o ouro que falta."],
     ["timers","Dragão, Arauto e Barão","Tempo pro próximo de cada um, sem abrir o placar."],
     ["metrics","Desempenho","Farm, ouro, visão e participação, comparando com a sua média."],
     ["items","Valor em itens","Diferença de ouro em itens por rota e do time."],
@@ -3972,9 +3982,10 @@ const OV_SECTIONS=[
 async function renderOverlayMenu(){
   const box=$("#ovBox"); if(!box) return;
   let ov={...OV_DEF}; try{ if(window.overlayGet) ov={...OV_DEF, ...(await window.overlayGet())}; }catch(e){}
-  const tog=(k,title,desc,dis)=>`<label class="opt ovopt${dis?" dis":""}"><input type="checkbox" data-ovm="${k}" ${ov[k]?"checked":""}><span class="sw"></span><span>${esc(title)}<small>${esc(desc)}</small></span></label>`;
+  const T=(k,t,d)=>{ const o=(CFG.ovtxt||{})[k]||{}; return [o.t||t, o.d||d]; };
+  const tog=(k,title,desc,dis)=>{ [title,desc]=T(k,title,desc); return `<label class="opt ovopt${dis?" dis":""}"><input type="checkbox" data-ovm="${k}" ${ov[k]?"checked":""}><span class="sw"></span><span>${esc(title)}<small>${esc(desc)}</small></span></label>`; };
   box.innerHTML=`<div class="card ovmaster"><label class="opt"><input type="checkbox" data-ovm="on" ${ov.on?"checked":""}><span class="sw"></span><span><b>Overlay da partida ${ov.on?"ligado":"desligado"}</b><small>Liga e desliga de uma vez a tela de carregamento, os painéis e os avisos da partida. Funciona com o LoL no modo Sem bordas.</small></span></label></div>
-    <div class="ovgrid">${OV_SECTIONS.map(sec=>`<div class="card ovsec"><h3>${sec.t}</h3><p class="note">${sec.d}</p>${sec.items.map(([k,t,d])=>tog(k,t,d,!sec.sel&&!ov.on)).join("")}</div>`).join("")}</div>
+    <div class="ovgrid">${OV_SECTIONS.map((sec,si)=>{ const [st,sd]=T("sec"+si,sec.t,sec.d); return `<div class="card ovsec"><h3>${esc(st)}</h3><p class="note">${esc(sd)}</p>${sec.items.map(([k,t,d])=>tog(k,t,d,!sec.sel&&!ov.on)).join("")}</div>`; }).join("")}</div>
     ${ov.pos && Object.keys(ov.pos).length ? `<button class="btn sm ghost" id="ovReset" style="margin-top:14px">↩️ Voltar os painéis pro lugar</button>` : ""}`;
   box.querySelectorAll("[data-ovm]").forEach(el=>el.onchange=async()=>{ const c={...ov,[el.dataset.ovm]:el.checked}; try{ await window.overlaySet(JSON.stringify(c)); }catch(err){ toast("Não deu: "+(err.message||err), 6000); } renderOverlayMenu(); });
   const rs=$("#ovReset"); if(rs) rs.onclick=async()=>{ try{ await window.overlaySet(JSON.stringify({...ov,pos:{},min:{},minMetrics:false,minItems:false})); toast("Painéis de volta ao lugar"); }catch(err){ toast("Não deu: "+(err.message||err), 6000); } renderOverlayMenu(); };
@@ -4216,6 +4227,8 @@ function renderAdmin(){
       <label class="opt"><input type="checkbox" id="admFL" ${fl.lcu!==false?"checked":""}><span class="sw"></span><span>Importar pro LoL<small>Desligado: some o botão ⚡ e o seletor do Flash</small></span></label>
       <label class="opt"><input type="checkbox" id="admFS" ${fl.stats!==false?"checked":""}><span class="sw"></span><span>Estatísticas da partida<small>Desligado: o app não lê mais as partidas no cliente do LoL</small></span></label>
       <label class="opt"><input type="checkbox" id="admFD" ${fl.digo!==false?"checked":""}><span class="sw"></span><span>Digo's time 🍄<small>Desligado: some a opção da sala Science e todo mundo sorteia</small></span></label></div>
+    <div class="admsec"><h3>🎮 Legendas da aba Overlay</h3><p class="note">O nome e a explicação de cada opção da aba Overlay. Em branco = texto padrão.</p>
+      <div class="admov">${OV_SECTIONS.map((sec,si)=>admOvRow("sec"+si, sec.t, sec.d, true)+sec.items.map(([k,t,d])=>admOvRow(k,t,d,false)).join("")).join("")}</div></div>
     <div class="admsec"><h3>😈 Prendas</h3><p class="note">Uma por linha.</p><textarea id="admPr" class="tall">${esc((c.prendas||PRENDAS).join("\n"))}</textarea></div>
     <div class="admsec"><h3>⚡ Prendas supremas</h3><p class="note">Uma por linha.</p><textarea id="admSu" class="tall">${esc((c.supremas||SUPREMAS).join("\n"))}</textarea></div>
     <div class="admsec"><h3>✨ Notas de atualização</h3><p class="note">Cada item numa linha, no formato <b>emoji | texto</b>. Use **assim** pra negrito. A nota mais recente faz a aba Novidades brilhar de novo.</p>
@@ -4233,6 +4246,8 @@ function renderAdmin(){
     const b=e.target.closest("[data-hide]"); if(!b) return; const n=b.closest(".admnote"); n.classList.toggle("off"); b.textContent=n.classList.contains("off")?"Mostrar":"Ocultar"; };
 }
 let admRemoved = new Set();
+function admOvRow(k, t, d, sec){ const o=(CFG.ovtxt||{})[k]||{};
+  return `<div class="admovr${sec?" sec":""}" data-ovk="${k}"><input class="admovt" value="${esc(o.t||"")}" placeholder="${esc(t)}"><textarea class="admovd" rows="2" placeholder="${esc(d)}">${esc(o.d||"")}</textarea></div>`; }
 function admNoteHtml(d){
   return `<div class="admnote${d.hidden?" off":""}" data-id="${esc(d.id)}"><div class="admnh"><input class="admdate" value="${esc(d.date)}" placeholder="Data (ex.: 21 de outubro)"><button class="btn sm ghost" data-hide>${d.hidden?"Mostrar":"Ocultar"}</button><button class="btn sm ghost" data-del style="color:var(--red)">Excluir</button></div>
     <textarea class="admitems">${esc(d.items.map(([i,t])=>i+" | "+t).join("\n"))}</textarea></div>`;
@@ -4245,6 +4260,7 @@ $("#admSave").onclick=async()=>{
     aviso: txt ? {text:txt, at: txt===old.text ? old.at : now} : undefined,
     flags:{ prendas:$("#admFP").checked, lcu:$("#admFL").checked, stats:$("#admFS").checked, digo:$("#admFD").checked },
     prendas:lines("#admPr"), supremas:lines("#admSu"),
+    ovtxt:Object.fromEntries([...document.querySelectorAll(".admovr")].map(r=>[r.dataset.ovk,{t:r.querySelector(".admovt").value.trim(), d:r.querySelector(".admovd").value.trim()}]).filter(([k,v])=>v.t||v.d)),
     news:[...document.querySelectorAll(".admnote")].map(n=>({ id:n.dataset.id, date:n.querySelector(".admdate").value.trim(), hidden:n.classList.contains("off"),
       items:n.querySelector(".admitems").value.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{ const k=l.indexOf("|"); return k>-1?[l.slice(0,k).trim()||"•", l.slice(k+1).trim()]:["•", l]; }) }))
       .concat([...admRemoved].map(id=>({ id, removed:true, hidden:true, date:"", items:[] }))) };
@@ -4258,6 +4274,9 @@ $("#admSave").onclick=async()=>{
 /* ============ NOVIDADES ============ */
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
+  { id:"2026-12-27l", date:"27 de dezembro", items:[
+    ["✏️","<b>Aba Overlay</b>: textos das opções revisados."],
+  ]},
   { id:"2026-12-27k", date:"27 de dezembro", items:[
     ["🔧","<b>Timers</b>: o Arauto some da barrinha quando sai do mapa, antes de o Barão nascer."],
   ]},
