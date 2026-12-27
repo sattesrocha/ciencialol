@@ -388,6 +388,8 @@ type overlayApp struct {
 	items     map[int]ovItemInfo
 	invAt     map[int]time.Time // quando cada item entrou no seu inventário nesta partida
 	lastCore  string
+	choiceKey string    // pergunta "qual item?" que está aparecendo
+	choiceAt  time.Time // desde quando
 	spike     ovSpike
 	avg       ovAvg
 	avgDone   bool
@@ -904,7 +906,24 @@ func (o *overlayApp) step() time.Duration {
 		o.mu.Unlock()
 		var core *ovCore
 		if (cfg.Core || cfg.Death) && len(items) > 0 {
-			core = calcCore(d, items, o.trackInv(d))
+			inv := o.trackInv(d)
+			core = calcCore(d, items, inv)
+			// pergunta "qual item?" sem resposta: some depois de 20 s e só volta na próxima compra
+			if core != nil && core.ID == 0 {
+				var last time.Time
+				for _, t := range inv {
+					if t.After(last) {
+						last = t
+					}
+				}
+				key := fmt.Sprint(last.UnixNano(), core.Options)
+				if key != o.choiceKey {
+					o.choiceKey, o.choiceAt = key, time.Now()
+				}
+				if time.Since(o.choiceAt) > 20*time.Second {
+					core = nil
+				}
+			}
 		}
 		if cfg.Core {
 			f.Core = core
