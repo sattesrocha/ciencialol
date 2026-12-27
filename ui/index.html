@@ -770,6 +770,15 @@ a.lnk{color:var(--gold);cursor:pointer;text-decoration:underline}
 .ctrline b{color:#eb6e6e}.ctrline .ctrwr{color:var(--muted)}
 /* economia: com o app atrás de outra janela ou minimizado, as animações (neve, brilhos, anéis) param */
 html.idle *,html.idle *::before,html.idle *::after{animation-play-state:paused!important}
+.ovmaster{margin-bottom:16px;padding:16px 20px;border-color:var(--gold3)}
+.ovgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.ovsec{padding:18px 20px}
+.ovsec h3{font-family:Cinzel,Georgia,serif;font-size:16px;color:var(--gold2);margin:0 0 4px}
+.ovsec > .note{margin:0 0 14px;color:var(--muted);font-size:13px}
+.ovsec .opt{padding:10px 0;border-top:1px solid var(--line)}
+.ovsec .opt small{display:block;margin-top:2px}
+.ovopt.dis{opacity:.45}
+@media (max-width:900px){.ovgrid{grid-template-columns:1fr}}
 .toast{white-space:pre-line;max-width:min(680px,90vw);text-align:center;position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--panel2);border:1px solid var(--gold3);padding:11px 18px;border-radius:11px;opacity:0;transition:.25s;z-index:99;pointer-events:none;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .toast.on{opacity:1;transform:translateX(-50%)}
 .note{font-size:12px;color:var(--dim);margin-top:16px;line-height:1.5}
@@ -940,6 +949,7 @@ html.idle *,html.idle *::before,html.idle *::after{animation-play-state:paused!i
       <button data-v="novidades" id="navNews"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.2 5.3L20 9l-4.4 3.8L17 18.5 12 15.6 7 18.5l1.4-5.7L4 9l5.8-.7z"/></svg>Novidades<i class="newsdot"></i></button>
       <button data-v="wallpaper"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><path d="m6 14 4-4 3 3 2-2 3 3"/></svg>Wallpaper</button>
       <button data-v="admin" id="navAdmin" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Admin</button>
+      <button data-v="overlay" id="navOv" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="14" rx="2"/><rect x="13" y="7" width="6" height="4" rx="1"/><path d="M8 21h8"/></svg>Overlay</button>
       <button data-v="celular" id="navCel" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/></svg>Celular</button>
       <button data-v="ajuda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .8c0 1.8-2.5 2.2-2.5 3.8"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>Ajuda</button>
     </nav>
@@ -1037,6 +1047,10 @@ html.idle *,html.idle *::before,html.idle *::after{animation-play-state:paused!i
       <div class="head"><div><h2>Admin</h2><p>Só você vê esta aba. O que publicar aqui chega pra todos em até 1 minuto (ou na hora pelo ⟳ Atualizar), sem versão nova.</p></div>
         <button class="btn gold" id="admSave">📤 Publicar pra todos</button></div>
       <div class="adm" id="admBox"></div>
+    </section>
+    <section class="view" id="v-overlay">
+      <div class="head"><div><h2>Overlay</h2><p>O que aparece na seleção de campeões e por cima da partida. Ligue só o que você quer ver.</p></div></div>
+      <div id="ovBox"></div>
     </section>
     <section class="view" id="v-celular">
       <div class="head"><div><h2>Celular</h2><p>Aceite a partida e escolha o campeão pelo celular.</p></div></div>
@@ -1510,6 +1524,7 @@ document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll("#v-wallpaper video").forEach(v=>{ try{ b.dataset.v==="wallpaper" ? v.play().catch(()=>{}) : v.pause(); }catch(e){} });
   if(typeof renderRoomList==="function"){ if(b.dataset.v==="sorteio" && !R.mode && $("#roomList")){ R.watchRooms(); } renderRoomList(); }
   if(b.dataset.v==="celular") renderCelular(); else clearInterval(CEL.t);
+  if(b.dataset.v==="overlay") renderOverlayMenu();
   if(b.dataset.v==="novidades") markNewsRead(); if(b.dataset.v==="inicio") renderHeroStats(); if(b.dataset.v==="admin") renderAdmin();
 });
 document.addEventListener("click",e=>{ const a=e.target.closest("[data-open]"); if(a){ e.preventDefault(); bridge.open(a.dataset.open); }
@@ -3931,6 +3946,37 @@ setInterval(async()=>{ // na seleção de campeões, avisa uma vez que o time es
   SCOUT_SEEN="1";
   if(!$("#v-celular").classList.contains("on")) toast("⚔️ Seu time já está na aba Celular, em Partida atual", 6000);
 }, 3000);
+// ---- aba Overlay: liga e desliga cada parte ----
+const OV_DEF={on:true,loading:true,metrics:true,items:true,skills:true,sel:true,importOnLock:true,remind:true,death:true,core:true,objective:true,numbers:true,spike:true,timers:true};
+const OV_SECTIONS=[
+  {t:"🧪 Seleção de campeões", d:"Janelinha ao lado do cliente do LoL enquanto vocês escolhem.", sel:true, items:[
+    ["sel","Janelinha ao lado do LoL","Sua ciência com Importar e Ver build, as ciências do campeão que você escolher e os counters da rota."],
+    ["importOnLock","Importar sozinho ao travar","Travou o campeão da ciência, a build vai pro LoL."],
+    ["remind","Lembrete de importar","Avisa aqui e no celular quando o tempo está acabando e a build não foi."]]},
+  {t:"⏳ Tela de carregamento", d:"Enquanto a partida carrega.", items:[
+    ["loading","Análise da partida","Os 10 jogadores em cima dos cards do LoL: elo, últimas partidas, KDA, duo e selos. Também a animação de entrada."]]},
+  {t:"📊 Painéis da partida", d:"Ficam no canto; segure o título pra mover e use o – pra minimizar.", items:[
+    ["core","Item principal","O item grande que você está fechando e quanto ouro falta (pela build importada ou pelas partes que você tem)."],
+    ["death","Tela de morte","Enquanto você está morto: em quanto tempo renasce e o ouro que falta no item principal. Fica no canto, não no meio."],
+    ["timers","Dragão, Arauto e Barão","Tempo pro próximo de cada um, sem abrir o placar."],
+    ["metrics","Desempenho","Farm, ouro, visão e participação, comparando com a sua média."],
+    ["items","Valor em itens","Diferença de ouro em itens por rota e do time."],
+    ["skills","Ordem de habilidades","Qual habilidade evoluir quando sobra ponto."]]},
+  {t:"🔔 Avisos rápidos", d:"Aparecem no alto da tela só quando importa e somem sozinhos.", items:[
+    ["objective","Janela de objetivo","Inimigos mortos por bastante tempo: dá dragão, Barão, Arauto ou torre."],
+    ["numbers","Vocês em mais ou em menos","Ex.: \"Vocês estão 3v5 por 20s: não lute\"."],
+    ["spike","Pico do inimigo da rota","O inimigo da sua rota chegou no 6 antes de você ou fechou um item grande."]]},
+];
+async function renderOverlayMenu(){
+  const box=$("#ovBox"); if(!box) return;
+  let ov={...OV_DEF}; try{ if(window.overlayGet) ov={...OV_DEF, ...(await window.overlayGet())}; }catch(e){}
+  const tog=(k,title,desc,dis)=>`<label class="opt ovopt${dis?" dis":""}"><input type="checkbox" data-ovm="${k}" ${ov[k]?"checked":""}><span class="sw"></span><span>${esc(title)}<small>${esc(desc)}</small></span></label>`;
+  box.innerHTML=`<div class="card ovmaster"><label class="opt"><input type="checkbox" data-ovm="on" ${ov.on?"checked":""}><span class="sw"></span><span><b>Overlay da partida ${ov.on?"ligado":"desligado"}</b><small>Liga e desliga de uma vez a tela de carregamento, os painéis e os avisos da partida. Funciona com o LoL no modo Sem bordas.</small></span></label></div>
+    <div class="ovgrid">${OV_SECTIONS.map(sec=>`<div class="card ovsec"><h3>${sec.t}</h3><p class="note">${sec.d}</p>${sec.items.map(([k,t,d])=>tog(k,t,d,!sec.sel&&!ov.on)).join("")}</div>`).join("")}</div>
+    ${ov.pos && Object.keys(ov.pos).length ? `<button class="btn sm ghost" id="ovReset" style="margin-top:14px">↩️ Voltar os painéis pro lugar</button>` : ""}`;
+  box.querySelectorAll("[data-ovm]").forEach(el=>el.onchange=async()=>{ const c={...ov,[el.dataset.ovm]:el.checked}; try{ await window.overlaySet(JSON.stringify(c)); }catch(err){ toast("Não deu: "+(err.message||err), 6000); } renderOverlayMenu(); });
+  const rs=$("#ovReset"); if(rs) rs.onclick=async()=>{ try{ await window.overlaySet(JSON.stringify({...ov,pos:{},min:{},minMetrics:false,minItems:false})); toast("Painéis de volta ao lugar"); }catch(err){ toast("Não deu: "+(err.message||err), 6000); } renderOverlayMenu(); };
+}
 async function renderCelular(){
   if(!window.remoteInfo) return;
   clearInterval(CEL.t); CEL.t=setInterval(()=>{ if($("#v-celular").classList.contains("on")){ celRefresh(); celScout(); } else clearInterval(CEL.t); }, 1500);
@@ -3967,24 +4013,12 @@ async function renderCelular(){
       <div class="cel-row" style="display:block"><span>Bans, em ordem de prioridade</span><div class="cel-chips">${(a.banList||[]).map((k,i)=>celChip(k,i,"banList")).join("")||'<span class="note">vazio</span>'}</div><button class="btn sm" data-celadd="banList">+ adicionar ban</button></div>
       <div class="cel-row" style="display:block"><span>Picks, em ordem de prioridade (se pegarem um, vai pro próximo)</span><div class="cel-chips">${(a.pickList||[]).map((k,i)=>celChip(k,i,"pickList")).join("")||'<span class="note">vazio</span>'}</div><button class="btn sm" data-celadd="pickList">+ adicionar pick</button></div>
     </div>
-    <div class="card cel-card" style="margin-top:16px"><h3>🧪 Seleção de campeões</h3>
-      <label class="opt"><input type="checkbox" data-ovk="sel" ${ov.sel?"checked":""}><span class="sw"></span><span>Janelinha ao lado do LoL<small>Sua ciência, o botão de importar e os counters da sua rota</small></span></label>
-      <label class="opt"><input type="checkbox" data-ovk="importOnLock" ${ov.importOnLock?"checked":""}><span class="sw"></span><span>Importar sozinho ao travar<small>Travou o campeão da ciência, a build vai pro LoL</small></span></label>
-      <label class="opt"><input type="checkbox" data-ovk="remind" ${ov.remind?"checked":""}><span class="sw"></span><span>Lembrete de importar<small>Avisa aqui e no celular quando o tempo está acabando</small></span></label>
-    </div>
-    <div class="card cel-card" style="margin-top:16px"><h3>🎮 Overlay no jogo</h3>
-      <p class="note" style="margin:0 0 8px">Aparece por cima da partida com o LoL no modo Sem bordas.</p>
-      <label class="opt"><input type="checkbox" data-ovk="on" ${ov.on?"checked":""}><span class="sw"></span><span>${ov.on?"Ligado":"Desligado"}<small>Liga e desliga tudo de uma vez</small></span></label>
-      <label class="opt"><input type="checkbox" data-ovk="loading" ${ov.loading?"checked":""}><span class="sw"></span><span>Análise da partida<small>Os 10 jogadores: elo, últimas partidas, KDA, duo e selos</small></span></label>
-      <label class="opt"><input type="checkbox" data-ovk="metrics" ${ov.metrics?"checked":""}><span class="sw"></span><span>Desempenho<small>Farm, ouro, visão e participação, com a sua média</small></span></label>
-      <label class="opt"><input type="checkbox" data-ovk="items" ${ov.items?"checked":""}><span class="sw"></span><span>Valor em itens<small>Diferença por rota e do time</small></span></label>
-      <label class="opt"><input type="checkbox" data-ovk="skills" ${ov.skills?"checked":""}><span class="sw"></span><span>Ordem de habilidades<small>Qual evoluir quando sobra ponto</small></span></label>
-      <p class="note" style="margin:10px 0 0">Na partida, segure o título de um painel pra mudar ele de lugar.</p>
-      ${ov.pos && Object.keys(ov.pos).length ? `<button class="btn sm ghost" id="ovReset" style="margin-top:8px">↩️ Voltar os painéis pro lugar</button>` : ""}
+    <div class="card cel-card" style="margin-top:16px"><h3>🎮 Overlay</h3>
+      <p class="note" style="margin:0 0 10px">As opções da janelinha da seleção e do overlay da partida agora ficam na aba Overlay.</p>
+      <button class="btn sm" id="goOverlay">Abrir a aba Overlay</button>
     </div></div>
   </div>`;
-  if($("#ovReset")) $("#ovReset").onclick=async()=>{ try{ await window.overlaySet(JSON.stringify({...ov,pos:{}})); toast("Painéis de volta ao lugar"); }catch(err){ toast("Não deu: "+(err.message||err), 6000); } renderCelular(); };
-  document.querySelectorAll("[data-ovk]").forEach(el=>el.onchange=async()=>{ const c={...ov,[el.dataset.ovk]:el.checked}; try{ await window.overlaySet(JSON.stringify(c)); }catch(err){ toast("Não deu: "+(err.message||err), 6000); } renderCelular(); });
+  if($("#goOverlay")) $("#goOverlay").onclick=()=>{ const b=document.querySelector('.nav button[data-v="overlay"]'); if(b) b.click(); };
   celScout();
   $("#celOn").onchange=async e=>{ e.target.disabled=true; try{ await window.remoteEnable(e.target.checked?"1":"0"); }catch(err){ toast("Não deu pra ligar: "+(err.message||err), 6000); } renderCelular(); };
   $("#ntOn").onchange=async e=>{ e.target.disabled=true; try{ await window.remoteNtfy(JSON.stringify({on:e.target.checked})); }catch(err){ toast("Não deu: "+(err.message||err), 6000); } renderCelular(); };
@@ -4222,6 +4256,13 @@ $("#admSave").onclick=async()=>{
 /* ============ NOVIDADES ============ */
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
+  { id:"2026-12-27a", date:"27 de dezembro", items:[
+    ["🎮","<b>Aba Overlay</b>: tudo o que aparece na seleção e na partida fica numa aba só, separado por seção, pra ligar e desligar cada parte."],
+    ["🗡️","<b>Item principal</b>: mostra o item grande que você está fechando e quanto ouro falta."],
+    ["💀","<b>Tela de morte</b>: enquanto você está morto, um painel no canto mostra em quanto tempo renasce e o que falta no item principal."],
+    ["🐉","<b>Dragão, Arauto e Barão</b>: o tempo pro próximo de cada um no alto da tela."],
+    ["🔔","<b>Avisos</b>: inimigos mortos (dá objetivo), vocês em mais ou em menos e quando o inimigo da sua rota chega no 6 antes ou fecha um item grande."],
+  ]},
   { id:"2026-12-26c", date:"26 de dezembro", items:[
     ["🌐","<b>Sem ciência do campeão?</b> Na seleção, a janelinha sugere a build mais usada do op.gg pra ele na sua rota, com Importar e Ver."],
     ["👁","<b>Ver build</b>: na janelinha ao lado do LoL, o botão <b>Ver build</b> abre aqui no app a build completa da ciência (runas, itens e a ideia). As ciências sugeridas têm <b>Importar</b> e <b>Ver</b> em cada uma."],
@@ -4559,6 +4600,7 @@ setInterval(()=>{ try{ syncRemoteCiencia(); }catch(e){} }, 2500);
   syncOptInputs(S.opts); renderPlayers(); loadFlbLive(false); FLBDD.loadDD(); G.start();
   if(window.cloudPutAdmin) $("#navAdmin").style.display="";
   if(window.remoteInfo && flagOn("lcu")) $("#navCel").style.display="";
+  if(window.overlayGet) $("#navOv").style.display="";
   // versão sem atualização pelo Drive (pública): some o botão e a ajuda de atualizar
   if(!window.checkUpdate && window.lcuImport){ const ub=$("#updBtn"); if(ub) ub.style.display="none"; const hc=[...document.querySelectorAll(".hcard")].find(c=>/Como atualizar o programa/.test(c.textContent)); if(hc) hc.style.display="none"; }
   // sem os wallpapers no pacote (versão pública): some a aba

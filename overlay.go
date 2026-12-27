@@ -36,6 +36,15 @@ type ovConfig struct {
 	Sel          bool `json:"sel"`
 	ImportOnLock bool `json:"importOnLock"`
 	Remind       bool `json:"remind"`
+	// overlays novos da partida
+	Death     bool `json:"death"`     // painel enquanto você está morto
+	Core      bool `json:"core"`      // item principal e ouro que falta
+	Objective bool `json:"objective"` // inimigos mortos: dá objetivo
+	Numbers   bool `json:"numbers"`   // 5v3 / 3v5
+	Spike     bool `json:"spike"`     // pico do inimigo da rota
+	Timers    bool `json:"timers"`    // dragão, Arauto, Barão
+	// painéis novos minimizados
+	Min map[string]bool `json:"min,omitempty"`
 	// posição escolhida arrastando (canto de cima à esquerda, em fração da tela); vazio = padrão
 	Pos map[string][2]float64 `json:"pos,omitempty"`
 }
@@ -60,6 +69,8 @@ type ldPlayer struct {
 	Team            string   `json:"team"` // ORDER (azul) ou CHAOS (vermelho)
 	Position        string   `json:"position"`
 	Level           int      `json:"level"`
+	IsDead          bool     `json:"isDead"`
+	RespawnTimer    float64  `json:"respawnTimer"`
 	Items           []ldItem `json:"items"`
 	Scores          struct {
 		Kills      int     `json:"kills"`
@@ -374,6 +385,8 @@ type overlayApp struct {
 	gameKey   string // muda a cada partida
 	scoutUser int    // painel da partida nesta partida: 0 automático, 1 aberto, 2 minimizado
 	prices    map[int]int
+	items     map[int]ovItemInfo
+	spike     ovSpike
 	avg       ovAvg
 	avgDone   bool
 	skills    []string
@@ -488,7 +501,15 @@ func (o *overlayApp) press(x, y int) {
 	case "min:items", "max:items":
 		c.MinItems = act == "min:items"
 	default:
-		return
+		if kind != "min" && kind != "max" {
+			return
+		}
+		nm := map[string]bool{}
+		for k, v := range c.Min {
+			nm[k] = v
+		}
+		nm[name] = kind == "min"
+		c.Min = nm
 	}
 	diag("overlay: clique em %d,%d: %s", x, y, act)
 	o.setConfig(c)
@@ -601,6 +622,13 @@ func (o *overlayApp) release() {
 			diag("overlay: aba scout aberta")
 			o.poke()
 			return
+		default:
+			nm := map[string]bool{}
+			for k, v := range c.Min {
+				nm[k] = v
+			}
+			delete(nm, d.name)
+			c.Min = nm
 		}
 		diag("overlay: aba %s aberta", d.name)
 	} else {
@@ -636,6 +664,7 @@ func (o *overlayApp) redrawNow() {
 	c := o.config()
 	f.Pos = o.framePos(c, f.W, f.H)
 	f.MinMetrics, f.MinItems = c.MinMetrics, c.MinItems
+	f.Min = c.Min
 	img, hits, panels := renderOverlayHits(f)
 	if img == nil {
 		return
@@ -660,7 +689,8 @@ var overlay = &overlayApp{wake: make(chan struct{}, 1)}
 func overlayInit(dir string) {
 	o := overlay
 	o.path = filepath.Join(dir, "overlay.json")
-	o.cfg = ovConfig{On: true, Loading: true, Metrics: true, Items: true, Skills: true, Sel: true, ImportOnLock: true, Remind: true}
+	o.cfg = ovConfig{On: true, Loading: true, Metrics: true, Items: true, Skills: true, Sel: true, ImportOnLock: true, Remind: true,
+		Death: true, Core: true, Objective: true, Numbers: true, Spike: true, Timers: true}
 	if b, err := os.ReadFile(o.path); err == nil {
 		_ = json.Unmarshal(b, &o.cfg)
 	}
@@ -688,6 +718,7 @@ func (o *overlayApp) reset() {
 	o.mu.Lock()
 	o.gameKey, o.scoutUser, o.avg, o.avgDone, o.skills, o.skillsOn = "", 0, ovAvg{}, false, nil, false
 	o.introDone, o.introGG, o.seenLive = false, false, false
+	o.spike = ovSpike{}
 	o.mu.Unlock()
 }
 
@@ -731,7 +762,7 @@ func (o *overlayApp) step() time.Duration {
 		}
 		return time.Second
 	}
-	if !cfg.On || !(cfg.Loading || cfg.Metrics || cfg.Items || cfg.Skills) {
+	if !cfg.On || !(cfg.Loading || cfg.Metrics || cfg.Items || cfg.Skills || cfg.Death || cfg.Core || cfg.Objective || cfg.Numbers || cfg.Spike || cfg.Timers) {
 		o.hide()
 		return 2 * time.Second
 	}
@@ -807,6 +838,7 @@ func (o *overlayApp) step() time.Duration {
 	var f ovFrame
 	f.W, f.H = gw.W, gw.H
 	f.MinMetrics, f.MinItems = cfg.MinMetrics, cfg.MinItems
+	f.Min = cfg.Min
 	f.Pos = o.framePos(cfg, gw.W, gw.H)
 	f.Loading = loading
 	if cfg.Loading && loading { // só na tela de carregamento; na partida não aparece (fica no app, em Partida atual)
@@ -842,6 +874,29 @@ func (o *overlayApp) step() time.Duration {
 			if l, t, ok := calcItemDiff(d, prices); ok {
 				f.Lanes, f.TeamDiff, f.HasItems = l, t, true
 			}
+		}
+		o.mu.Lock()
+		items := o.items
+		o.mu.Unlock()
+		var core *ovCore
+		if (cfg.Core || cfg.Death) && len(items) > 0 {
+			core = calcCore(d, items)
+		}
+		if cfg.Core {
+			f.Core = core
+		}
+		if me := d.me(); cfg.Death && me != nil && me.IsDead {
+			f.Dead, f.Respawn, f.DeathCore = true, me.RespawnTimer, core
+		}
+		tm := calcTimers(d)
+		if cfg.Timers {
+			f.Timers = &tm
+		}
+		f.Alerts = calcAlerts(d, cfg, tm)
+		if cfg.Spike && len(items) > 0 {
+			o.mu.Lock()
+			f.Alerts = append(f.Alerts, o.spike.step(d, items)...)
+			o.mu.Unlock()
 		}
 		if cfg.Skills {
 			f.Skill, f.Level = nextSkill(d, skills)
@@ -910,16 +965,34 @@ func (o *overlayApp) ensureGameData(d *ldAll) {
 			c.cl.Timeout = 15 * time.Second
 			if needPrices {
 				var items []struct {
-					ID         int `json:"id"`
-					PriceTotal int `json:"priceTotal"`
+					ID               int      `json:"id"`
+					Name             string   `json:"name"`
+					PriceTotal       int      `json:"priceTotal"`
+					From             []int    `json:"from"`
+					To               []int    `json:"to"`
+					Categories       []string `json:"categories"`
+					InStore          *bool    `json:"inStore"`
+					RequiredChampion string   `json:"requiredChampion"`
+					RequiredAlly     string   `json:"requiredAlly"`
+					IconPath         string   `json:"iconPath"`
 				}
 				if _, err := c.do("GET", "/lol-game-data/assets/v1/items.json", nil, &items); err == nil {
 					p := map[int]int{}
+					info := map[int]ovItemInfo{}
 					for _, it := range items {
 						p[it.ID] = it.PriceTotal
+						boots := false
+						for _, cat := range it.Categories {
+							if cat == "Boots" {
+								boots = true
+							}
+						}
+						store := it.InStore == nil || *it.InStore
+						info[it.ID] = ovItemInfo{Name: it.Name, Total: it.PriceTotal, From: it.From, Boots: boots, Icon: it.IconPath,
+							Final: len(it.To) == 0 && store && it.RequiredChampion == "" && it.RequiredAlly == "" && it.ID < 100000}
 					}
 					o.mu.Lock()
-					o.prices = p
+					o.prices, o.items = p, info
 					o.mu.Unlock()
 				} else {
 					o.mu.Lock()
@@ -988,6 +1061,14 @@ type ovFrame struct {
 	Only, Hide           string // pro arraste: desenhar só um painel / todos menos um
 	MinMetrics, MinItems bool
 	Pos                  map[string]image.Point
+	// overlays novos
+	Core      *ovCore
+	Dead      bool
+	Respawn   float64
+	DeathCore *ovCore
+	Timers    *ovTimers
+	Alerts    []ovAlert
+	Min       map[string]bool
 }
 
 func (f ovFrame) shows(name string) bool {
@@ -1009,5 +1090,22 @@ func (f ovFrame) sig() string {
 		fmt.Fprintf(&b, "%s%d;", l.Lane, l.Diff/50)
 	}
 	fmt.Fprintf(&b, "t%d|s%s%d|%v%v|%v", f.TeamDiff/50, f.Skill, f.Level, f.MinMetrics, f.MinItems, f.Pos)
+	if f.Core != nil {
+		fmt.Fprintf(&b, "|c%d/%d/%v", f.Core.ID, f.Core.Remain, f.Core.Gold >= f.Core.Remain)
+		if f.Core.Gold < f.Core.Remain {
+			fmt.Fprintf(&b, "/%d", (f.Core.Remain-f.Core.Gold)/25)
+		}
+	}
+	fmt.Fprintf(&b, "|d%v%d", f.Dead, int(math.Ceil(f.Respawn)))
+	if f.DeathCore != nil {
+		fmt.Fprintf(&b, "/%d/%d", f.DeathCore.ID, (f.DeathCore.Remain-f.DeathCore.Gold)/25)
+	}
+	if t := f.Timers; t != nil {
+		fmt.Fprintf(&b, "|tm%d/%d/%d", int(math.Ceil(t.Dragon)), int(math.Ceil(t.Herald)), int(math.Ceil(t.Baron)))
+	}
+	for _, a := range f.Alerts {
+		b.WriteString("|a" + a.Text)
+	}
+	fmt.Fprintf(&b, "|m%v", f.Min)
 	return b.String()
 }

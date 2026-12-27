@@ -1,0 +1,118 @@
+package main
+
+import (
+	"image/png"
+	"os"
+	"testing"
+	"time"
+)
+
+func testItems() map[int]ovItemInfo {
+	return map[int]ovItemInfo{
+		1036: {Name: "Espada Longa", Total: 350},
+		1037: {Name: "Picareta", Total: 875},
+		3133: {Name: "Martelo de Guerra", Total: 1100, From: []int{1036, 1036}},
+		3071: {Name: "Cutelo Negro", Total: 3000, From: []int{3133, 1037}, Final: true},
+		6692: {Name: "Eclipse", Total: 2800, From: []int{1036, 1037}, Final: true},
+		3006: {Name: "Grevas", Total: 1100, From: []int{1001}, Final: true, Boots: true},
+		1001: {Name: "Botas", Total: 300},
+	}
+}
+
+func TestCoreItem(t *testing.T) {
+	items := testItems()
+	var d ldAll
+	d.ActivePlayer.RiotID = "Eu#BR1"
+	d.ActivePlayer.CurrentGold = 900
+	d.AllPlayers = []ldPlayer{{RiotID: "Eu#BR1", ChampionName: "Darius", Team: "ORDER", Items: []ldItem{{ItemID: 3133, Count: 1}, {ItemID: 3006, Count: 1}}}}
+	cr := calcCore(&d, items)
+	if cr == nil || cr.ID != 3071 || cr.Remain != 1900 {
+		t.Fatalf("%+v", cr)
+	}
+	if l, _ := coreLine(cr); l != "Faltam 1.000 de ouro" {
+		t.Fatal(l)
+	}
+	// com build importada: o próximo da build vale mesmo sem partes
+	lastBuild.Lock()
+	lastBuild.champ, lastBuild.items, lastBuild.at = "Darius", []int{3006, 6692, 3071}, time.Now()
+	lastBuild.Unlock()
+	cr = calcCore(&d, items)
+	if cr == nil || cr.ID != 6692 || cr.Remain != 2800 {
+		t.Fatalf("build: %+v", cr)
+	}
+	lastBuild.Lock()
+	lastBuild.items = nil
+	lastBuild.Unlock()
+}
+
+func TestTimersAlerts(t *testing.T) {
+	var d ldAll
+	d.ActivePlayer.RiotID = "Eu#BR1"
+	d.GameData.GameTime = 21 * 60
+	d.Events.Events = []ldEvent{{EventName: "DragonKill", EventTime: 18 * 60}}
+	tm := calcTimers(&d)
+	if tm.Dragon != 120 || tm.Baron != 0 || tm.Herald != 0 {
+		t.Fatalf("%+v", tm)
+	}
+	d.AllPlayers = []ldPlayer{{RiotID: "Eu#BR1", Team: "ORDER"}, {Team: "ORDER"}, {Team: "ORDER"}, {Team: "ORDER"}, {Team: "ORDER"},
+		{Team: "CHAOS", IsDead: true, RespawnTimer: 30}, {Team: "CHAOS", IsDead: true, RespawnTimer: 25}, {Team: "CHAOS", IsDead: true, RespawnTimer: 5}, {Team: "CHAOS"}, {Team: "CHAOS"}}
+	cfg := ovConfig{Objective: true, Numbers: true}
+	a := calcAlerts(&d, cfg, tm)
+	if len(a) != 1 || a[0].Text != "2 inimigos mortos por 25s: dá Barão ou Arauto" {
+		t.Fatalf("%+v", a)
+	}
+	// time em menos
+	for i := range d.AllPlayers {
+		d.AllPlayers[i].IsDead = false
+	}
+	for i := 1; i <= 3; i++ {
+		d.AllPlayers[i].IsDead, d.AllPlayers[i].RespawnTimer = true, float64(10*i)
+	}
+	a = calcAlerts(&d, cfg, tm)
+	if len(a) != 1 || a[0].Text != "Vocês estão 2v5 por 20s: não lute" {
+		t.Fatalf("%+v", a)
+	}
+}
+
+func TestSpike(t *testing.T) {
+	items := testItems()
+	var s ovSpike
+	var d ldAll
+	d.ActivePlayer.RiotID = "Eu#BR1"
+	d.AllPlayers = []ldPlayer{{RiotID: "Eu#BR1", Team: "ORDER", Position: "MIDDLE", Level: 5}, {ChampionName: "Zed", Team: "CHAOS", Position: "MIDDLE", Level: 5}}
+	if a := s.step(&d, items); len(a) != 0 {
+		t.Fatal(a)
+	}
+	d.AllPlayers[1].Level = 6
+	d.AllPlayers[1].Items = []ldItem{{ItemID: 3071}}
+	a := s.step(&d, items)
+	if len(a) != 2 {
+		t.Fatalf("%+v", a)
+	}
+	if a2 := s.step(&d, items); len(a2) != 2 { // continuam por 8 s, sem repetir
+		t.Fatalf("%+v", a2)
+	}
+}
+
+func TestRenderExtras(t *testing.T) {
+	cr := &ovCore{ID: 3071, Name: "Cutelo Negro", Remain: 1900, Gold: 900}
+	tm := &ovTimers{Dragon: 125, Herald: 0, Baron: 0}
+	f := ovFrame{W: 1920, H: 1080, Core: cr, Timers: tm,
+		Alerts: []ovAlert{{"3 inimigos mortos por 28s: dá Barão", "good"}, {"Zed chegou no 6 antes de você: cuidado", "bad"}}}
+	img, hits, _ := renderOverlayHits(f)
+	if img == nil || len(hits) < 4 {
+		t.Fatal("sem painéis")
+	}
+	fo, _ := os.Create(os.TempDir() + "/ov_extra.png")
+	png.Encode(fo, img)
+	fo.Close()
+	f.Dead, f.Respawn, f.DeathCore = true, 23.4, cr
+	img, _, _ = renderOverlayHits(f)
+	fo, _ = os.Create(os.TempDir() + "/ov_death.png")
+	png.Encode(fo, img)
+	fo.Close()
+	f.Min = map[string]bool{"timers": true, "death": true}
+	if img, _, _ = renderOverlayHits(f); img == nil {
+		t.Fatal("min")
+	}
+}

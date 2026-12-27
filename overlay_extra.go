@@ -1,0 +1,535 @@
+package main
+
+// Overlays novos da partida (cada um liga/desliga no app, aba Overlay):
+//   - Tela de morte: painel no canto enquanto você está morto (renasce em, item que está fechando)
+//   - Item principal: o item grande que você está montando e quanto ouro falta pra fechar
+//   - Janela de objetivo: inimigos mortos por bastante tempo → dá dragão/Barão/torre
+//   - Números: o seu time está em mais ou em menos (5v3, 3v5)
+//   - Pico do inimigo da rota: chegou no 6 antes de você, fechou um item grande
+//   - Timers: dragão, Arauto e Barão
+// Tudo vem da API do próprio jogo (127.0.0.1:2999) e da lista de itens do cliente.
+
+import (
+	"bytes"
+	"fmt"
+	"image"
+	"image/color"
+	"image/jpeg"
+	"image/png"
+	"math"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+type ovItemInfo struct {
+	Name  string
+	Total int
+	From  []int
+	Final bool // item grande (não vira outro item)
+	Boots bool
+	Icon  string
+}
+
+type ovCore struct {
+	ID     int
+	Name   string
+	Remain int // ouro que falta no item (descontando as partes que você já tem)
+	Gold   int // ouro na mão
+	Icon   string
+}
+
+type ovAlert struct {
+	Text string
+	Kind string // good | bad | info
+}
+
+type ovTimers struct {
+	Dragon, Herald, Baron float64 // segundos até nascer; 0 = vivo; -1 = não aparece
+}
+
+// última build importada (pra saber qual item grande vem a seguir)
+var lastBuild struct {
+	sync.Mutex
+	champKey int
+	champ    string
+	items    []int
+	at       time.Time
+}
+
+func recordImportedBuild(b lcuBuild) {
+	var ids []int
+	seen := map[int]bool{}
+	for _, bl := range b.Blocks {
+		for _, s := range bl.Items {
+			if id, err := strconv.Atoi(strings.TrimSpace(s)); err == nil && id > 0 && !seen[id] {
+				seen[id] = true
+				ids = append(ids, id)
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	lastBuild.Lock()
+	lastBuild.champKey, lastBuild.champ, lastBuild.items, lastBuild.at = b.ChampKey, b.Champ, ids, time.Now()
+	lastBuild.Unlock()
+}
+
+func normName(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(s) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// build importada pro campeão que você está jogando
+func buildFor(me *ldPlayer) []int {
+	lastBuild.Lock()
+	defer lastBuild.Unlock()
+	if len(lastBuild.items) == 0 || time.Since(lastBuild.at) > 4*time.Hour {
+		return nil
+	}
+	ok := normName(lastBuild.champ) != "" && (normName(lastBuild.champ) == normName(me.ChampionName) || normName(lastBuild.champ) == normName(champKeyOf(me)))
+	if !ok && lastBuild.champKey > 0 {
+		if ch := remote.champByID(lastBuild.champKey); ch != nil {
+			ok = strings.EqualFold(ch.Alias, champKeyOf(me)) || normName(ch.Name) == normName(me.ChampionName)
+		}
+	}
+	if !ok {
+		return nil
+	}
+	return append([]int(nil), lastBuild.items...)
+}
+
+// quanto do item já está pago com as partes que você tem no inventário
+func ownedValue(id int, items map[int]ovItemInfo, inv map[int]int) int {
+	v := 0
+	var take func(x int)
+	take = func(x int) {
+		if inv[x] > 0 {
+			inv[x]--
+			v += items[x].Total
+			return
+		}
+		for _, f := range items[x].From {
+			take(f)
+		}
+	}
+	for _, f := range items[id].From {
+		take(f)
+	}
+	return v
+}
+
+// o item grande que você está montando: o próximo da build importada; sem build, o que você já
+// tem mais partes
+func calcCore(d *ldAll, items map[int]ovItemInfo) *ovCore {
+	me := d.me()
+	if me == nil || len(items) == 0 {
+		return nil
+	}
+	have := map[int]int{}
+	hasBoots := false
+	for _, it := range me.Items {
+		have[it.ItemID] += max(1, it.Count)
+		if items[it.ItemID].Boots {
+			hasBoots = true
+		}
+	}
+	inv := func() map[int]int {
+		m := map[int]int{}
+		for k, v := range have {
+			m[k] = v
+		}
+		return m
+	}
+	pick, val := 0, 0
+	for _, id := range buildFor(me) {
+		it, ok := items[id]
+		if !ok || !it.Final || have[id] > 0 || (it.Boots && hasBoots) || it.Total < 1500 {
+			continue
+		}
+		pick, val = id, ownedValue(id, items, inv())
+		break
+	}
+	if pick == 0 {
+		type cand struct{ id, val int }
+		var cs []cand
+		for id, it := range items {
+			if !it.Final || it.Boots || it.Total < 2000 || have[id] > 0 {
+				continue
+			}
+			if v := ownedValue(id, items, inv()); v > 0 {
+				cs = append(cs, cand{id, v})
+			}
+		}
+		sort.Slice(cs, func(i, j int) bool {
+			if cs[i].val != cs[j].val {
+				return cs[i].val > cs[j].val
+			}
+			if items[cs[i].id].Total != items[cs[j].id].Total {
+				return items[cs[i].id].Total < items[cs[j].id].Total
+			}
+			return cs[i].id < cs[j].id
+		})
+		if len(cs) > 0 {
+			pick, val = cs[0].id, cs[0].val
+		}
+	}
+	if pick == 0 {
+		return nil
+	}
+	it := items[pick]
+	return &ovCore{ID: pick, Name: it.Name, Remain: max(0, it.Total-val), Gold: int(d.ActivePlayer.CurrentGold), Icon: it.Icon}
+}
+
+func (d *ldAll) myTeam() string {
+	if me := d.me(); me != nil {
+		return me.Team
+	}
+	return ""
+}
+
+// timers de dragão, Arauto e Barão a partir dos eventos da partida
+func calcTimers(d *ldAll) ovTimers {
+	t := d.GameData.GameTime
+	lastDragon, lastBaron, heraldDead := -1.0, -1.0, false
+	for _, e := range d.Events.Events {
+		switch e.EventName {
+		case "DragonKill":
+			lastDragon = e.EventTime
+		case "BaronKill":
+			lastBaron = e.EventTime
+		case "HeraldKill":
+			heraldDead = true
+		}
+	}
+	next := func(first, respawn, last float64) float64 {
+		at := first
+		if last >= 0 {
+			at = last + respawn
+		}
+		return math.Max(0, at-t)
+	}
+	tm := ovTimers{Dragon: next(5*60, 5*60, lastDragon), Baron: next(20*60, 6*60, lastBaron), Herald: -1}
+	if !heraldDead && t < 24*60+45 {
+		tm.Herald = next(16*60, 0, -1)
+	}
+	if t < 14*60 { // Barão ainda longe: não ocupa espaço
+		tm.Baron = -1
+	}
+	return tm
+}
+
+func fmtClock(s float64) string {
+	n := int(math.Ceil(s))
+	return fmt.Sprintf("%d:%02d", n/60, n%60)
+}
+
+// avisos que valem enquanto a situação durar (objetivo, números)
+func calcAlerts(d *ldAll, cfg ovConfig, tm ovTimers) []ovAlert {
+	team := d.myTeam()
+	if team == "" || d.GameData.GameTime < 3*60 {
+		return nil
+	}
+	var deadUs, deadThem []float64
+	for _, p := range d.AllPlayers {
+		if !p.IsDead {
+			continue
+		}
+		if p.Team == team {
+			deadUs = append(deadUs, p.RespawnTimer)
+		} else {
+			deadThem = append(deadThem, p.RespawnTimer)
+		}
+	}
+	var out []ovAlert
+	if cfg.Objective {
+		long := 0
+		minT := 999.0
+		for _, r := range deadThem {
+			if r >= 12 {
+				long++
+				minT = math.Min(minT, r)
+			}
+		}
+		if long >= 2 && len(deadUs) < len(deadThem) {
+			var obj []string
+			if tm.Baron == 0 {
+				obj = append(obj, "Barão")
+			}
+			if tm.Dragon == 0 {
+				obj = append(obj, "dragão")
+			}
+			if tm.Herald == 0 {
+				obj = append(obj, "Arauto")
+			}
+			what := "torre"
+			if len(obj) > 0 {
+				what = strings.Join(obj, " ou ")
+			}
+			out = append(out, ovAlert{fmt.Sprintf("%d inimigos mortos por %ds: dá %s", long, int(minT), what), "good"})
+		}
+	}
+	if cfg.Numbers {
+		us, them := 5-len(deadUs), 5-len(deadThem)
+		switch {
+		case them-us >= 2:
+			sort.Float64s(deadUs)
+			t := deadUs[min(len(deadUs)-1, them-us-2)] // até a diferença cair pra 1
+			out = append(out, ovAlert{fmt.Sprintf("Vocês estão %dv%d por %ds: não lute", us, them, int(t)), "bad"})
+		case us-them >= 2 && len(out) == 0:
+			out = append(out, ovAlert{fmt.Sprintf("Vocês estão %dv%d: hora de pressionar", us, them), "good"})
+		}
+	}
+	return out
+}
+
+// pico do inimigo da rota: nível 6 antes de você, item grande fechado (aviso de 8 s, uma vez cada)
+type ovSpike struct {
+	seen   map[string]bool
+	alerts []timedAlert
+	items  map[int]bool // itens que o inimigo da rota já tinha
+	init   bool
+}
+
+type timedAlert struct {
+	ovAlert
+	until time.Time
+}
+
+func (s *ovSpike) step(d *ldAll, items map[int]ovItemInfo) []ovAlert {
+	if s.seen == nil {
+		s.seen, s.items = map[string]bool{}, map[int]bool{}
+	}
+	me := d.me()
+	var foe *ldPlayer
+	if me != nil && me.Position != "" && me.Position != "NONE" {
+		for i := range d.AllPlayers {
+			p := &d.AllPlayers[i]
+			if p.Team != me.Team && p.Position == me.Position {
+				foe = p
+			}
+		}
+	}
+	now := time.Now()
+	if foe != nil {
+		if foe.Level >= 6 && me.Level < 6 && !s.seen["lv6"] {
+			s.seen["lv6"] = true
+			s.alerts = append(s.alerts, timedAlert{ovAlert{foe.ChampionName + " chegou no 6 antes de você: cuidado", "bad"}, now.Add(8 * time.Second)})
+		}
+		if foe.Level >= 6 {
+			s.seen["lv6"] = true
+		}
+		for _, it := range foe.Items {
+			info, ok := items[it.ItemID]
+			if !ok || !info.Final || info.Boots || info.Total < 2500 {
+				continue
+			}
+			if !s.items[it.ItemID] {
+				s.items[it.ItemID] = true
+				if s.init { // na primeira leitura (app aberto no meio da partida) não avisa o que ele já tinha
+					s.alerts = append(s.alerts, timedAlert{ovAlert{foe.ChampionName + " fechou " + info.Name, "bad"}, now.Add(8 * time.Second)})
+				}
+			}
+		}
+		s.init = true
+	}
+	var out []ovAlert
+	keep := s.alerts[:0]
+	for _, a := range s.alerts {
+		if now.Before(a.until) {
+			keep = append(keep, a)
+			out = append(out, a.ovAlert)
+		}
+	}
+	s.alerts = keep
+	return out
+}
+
+// ---- desenho ----
+
+var (
+	itemIconMu sync.Mutex
+	itemIcons  = map[string]image.Image{}
+	itemIconOn = map[string]bool{}
+)
+
+// ícone do item (vem do cliente do LoL; busca uma vez)
+func itemIcon(path string) image.Image {
+	if path == "" {
+		return nil
+	}
+	itemIconMu.Lock()
+	img, busy := itemIcons[path], itemIconOn[path]
+	if img == nil && !busy {
+		itemIconOn[path] = true
+		go func() {
+			c, err := lcuConnect()
+			if err != nil {
+				return
+			}
+			c.cl.Timeout = 8 * time.Second
+			defer c.cl.CloseIdleConnections()
+			if b, err := c.getRaw(path); err == nil {
+				if im, err := decodeImage(b); err == nil {
+					itemIconMu.Lock()
+					itemIcons[path] = im
+					itemIconMu.Unlock()
+				}
+			}
+		}()
+	}
+	itemIconMu.Unlock()
+	return img
+}
+
+func decodeImage(b []byte) (image.Image, error) {
+	if im, err := png.Decode(bytes.NewReader(b)); err == nil {
+		return im, nil
+	}
+	return jpeg.Decode(bytes.NewReader(b))
+}
+
+func coreLine(cr *ovCore) (string, color.NRGBA) {
+	if cr.Gold >= cr.Remain {
+		return "Dá pra fechar agora!", ovGreen
+	}
+	return fmt.Sprintf("Faltam %s de ouro", fmtThousands(cr.Remain-cr.Gold)), ovTitle
+}
+
+func fmtThousands(n int) string {
+	s := strconv.Itoa(n)
+	if n >= 1000 {
+		s = s[:len(s)-3] + "." + s[len(s)-3:]
+	}
+	return s
+}
+
+func (c *ovCanvas) drawCore(f ovFrame) {
+	cr := f.Core
+	w, head, pad := c.px(236), c.px(26), c.px(10)
+	isz := c.px(38)
+	h := head + pad + isz + pad
+	x, y := c.place(f, "core", f.W-w-c.px(16), int(0.30*float64(f.H)), w, h)
+	c.panel(x, y, w, h, head)
+	c.hits = append(c.hits, ovHit{image.Rect(x, y, x+w, y+head), "drag:core"})
+	c.text(x+pad, y+c.px(17.5), "Item principal", 12, ovGold, true)
+	bs := c.px(16)
+	c.button(x+w-pad-bs+c.px(4), y+(head-bs)/2, bs, "–", "min:core")
+	iy := y + head + pad
+	c.icon(itemIcon(cr.Icon), x+pad, iy, isz, color.NRGBA{120, 90, 40, 220})
+	tx := x + pad + isz + c.px(10)
+	c.text(tx, iy+c.px(15), c.fit(cr.Name, 12.5, true, x+w-pad-tx), 12.5, ovTitle, true)
+	line, col := coreLine(cr)
+	c.text(tx, iy+c.px(33), line, 11.5, col, true)
+}
+
+func (c *ovCanvas) drawTimers(f ovFrame) {
+	tm := f.Timers
+	type row struct {
+		name string
+		t    float64
+		col  color.NRGBA
+	}
+	var rows []row
+	if tm.Dragon >= 0 {
+		rows = append(rows, row{"Dragão", tm.Dragon, color.NRGBA{235, 140, 80, 255}})
+	}
+	if tm.Herald >= 0 {
+		rows = append(rows, row{"Arauto", tm.Herald, color.NRGBA{150, 120, 230, 255}})
+	}
+	if tm.Baron >= 0 {
+		rows = append(rows, row{"Barão", tm.Baron, color.NRGBA{190, 110, 230, 255}})
+	}
+	if len(rows) == 0 {
+		return
+	}
+	pad, gap := c.px(10), c.px(14)
+	h := c.px(28)
+	w := pad
+	for _, r := range rows {
+		w += c.textW(r.name, 11.5, true) + c.px(6) + c.textW("00:00", 12, true) + gap
+	}
+	w += c.px(22) - gap + pad
+	x, y := c.place(f, "timers", f.W/2-w/2, c.px(8), w, h)
+	c.box(x, y, w, h, 6*c.s, math.Max(1, c.s), color.NRGBA{4, 12, 22, 214}, color.NRGBA{120, 90, 40, 190})
+	c.hits = append(c.hits, ovHit{image.Rect(x, y, x+w-c.px(24), y+h), "drag:timers"})
+	xx := x + pad
+	for _, r := range rows {
+		c.text(xx, y+h/2+c.px(4), r.name, 11.5, r.col, true)
+		xx += c.textW(r.name, 11.5, true) + c.px(6)
+		v, col := "vivo", ovGreen
+		if r.t > 0 {
+			v, col = fmtClock(r.t), ovTitle
+		}
+		c.text(xx, y+h/2+c.px(4), v, 12, col, true)
+		xx += c.textW("00:00", 12, true) + gap
+	}
+	bs := c.px(16)
+	c.button(x+w-pad-bs+c.px(4), y+(h-bs)/2, bs, "–", "min:timers")
+}
+
+func (c *ovCanvas) drawDeath(f ovFrame) {
+	w, head, pad := c.px(250), c.px(26), c.px(10)
+	h := head + pad + c.px(26)
+	if f.DeathCore != nil {
+		h += c.px(50)
+	}
+	h += pad
+	x, y := c.place(f, "death", f.W-w-c.px(16), int(0.62*float64(f.H))-h, w, h)
+	c.panel(x, y, w, h, head)
+	c.hits = append(c.hits, ovHit{image.Rect(x, y, x+w, y+head), "drag:death"})
+	c.text(x+pad, y+c.px(17.5), "Enquanto você renasce", 12, ovGold, true)
+	bs := c.px(16)
+	c.button(x+w-pad-bs+c.px(4), y+(head-bs)/2, bs, "–", "min:death")
+	yy := y + head + pad
+	c.text(x+pad, yy+c.px(17), "Renasce em", 12, ovBody, false)
+	c.textRight(x+w-pad, yy+c.px(18), fmt.Sprintf("%ds", int(math.Ceil(f.Respawn))), 17, ovTitle, true)
+	yy += c.px(26)
+	if cr := f.DeathCore; cr != nil {
+		line := color.NRGBA{120, 90, 40, 110}
+		c.box(x+pad, yy+c.px(4), w-2*pad, int(math.Max(1, c.s)), 0, 0, line, line)
+		isz := c.px(34)
+		iy := yy + c.px(12)
+		c.icon(itemIcon(cr.Icon), x+pad, iy, isz, color.NRGBA{120, 90, 40, 220})
+		tx := x + pad + isz + c.px(10)
+		c.text(tx, iy+c.px(13), c.fit(cr.Name, 12, true, x+w-pad-tx), 12, ovTitle, true)
+		t, col := coreLine(cr)
+		c.text(tx, iy+c.px(30), t, 11.5, col, true)
+	}
+}
+
+func (c *ovCanvas) drawAlerts(f ovFrame) {
+	if len(f.Alerts) == 0 {
+		return
+	}
+	pad, lh := c.px(12), c.px(30)
+	w := c.px(120)
+	for _, a := range f.Alerts {
+		w = max(w, c.textW(a.Text, 13, true)+2*pad+c.px(10))
+	}
+	h := lh*len(f.Alerts) + c.px(4)*(len(f.Alerts)-1)
+	x, y := c.place(f, "alerts", f.W/2-w/2, c.px(46), w, h) // embaixo dos timers, longe dos anúncios do jogo
+	c.hits = append(c.hits, ovHit{image.Rect(x, y, x+w, y+h), "drag:alerts"})
+	yy := y
+	for _, a := range f.Alerts {
+		edge := color.NRGBA{200, 170, 110, 220}
+		switch a.Kind {
+		case "good":
+			edge = color.NRGBA{70, 190, 110, 240}
+		case "bad":
+			edge = color.NRGBA{235, 90, 90, 240}
+		}
+		c.box(x, yy, w, lh, 6*c.s, math.Max(1.5, 2*c.s), color.NRGBA{6, 12, 20, 228}, edge)
+		c.box(x, yy, c.px(5), lh, 3*c.s, 0, edge, edge)
+		c.text(x+pad+c.px(4), yy+lh/2+c.px(5), a.Text, 13, ovTitle, true)
+		yy += lh + c.px(4)
+	}
+}

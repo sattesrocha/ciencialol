@@ -336,6 +336,7 @@ func lcuImportWith(c *lcuConn, payload string, replace bool) (lcuResult, error) 
 	if err := c.ready(); err != nil {
 		return lcuResult{}, err
 	}
+	recordImportedBuild(b) // o overlay usa pra saber qual item grande vem a seguir
 	res := lcuResult{Runes: "-", Spells: "-", Items: "-"}
 	var wg sync.WaitGroup
 	if b.Page != nil && len(b.Page.Perks) == 9 && b.Page.Primary > 0 && b.Page.Sub > 0 {

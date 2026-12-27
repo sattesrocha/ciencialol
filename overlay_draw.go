@@ -273,6 +273,32 @@ func renderOverlayHits(f ovFrame) (*image.RGBA, []ovHit, map[string]image.Rectan
 	if f.Skill != "" && f.shows("skill") {
 		c.drawSkill(f)
 	}
+	// overlays novos (cada um pode ser minimizado numa aba)
+	tabY := f.H - c.px(260)
+	if f.Timers != nil && f.shows("timers") {
+		if f.Min["timers"] {
+			c.tab(f, "timers", -2, 0, c.px(8), "Objetivos")
+		} else {
+			c.drawTimers(f)
+		}
+	}
+	if f.Core != nil && !f.Dead && f.shows("core") {
+		if f.Min["core"] {
+			c.tab(f, "core", -1, f.W-c.px(18), int(0.30*float64(f.H)), "Item principal")
+		} else {
+			c.drawCore(f)
+		}
+	}
+	if f.Dead && f.shows("death") {
+		if f.Min["death"] {
+			c.tab(f, "death", -1, f.W-c.px(18), tabY, "Renascendo")
+		} else {
+			c.drawDeath(f)
+		}
+	}
+	if len(f.Alerts) > 0 && f.shows("alerts") {
+		c.drawAlerts(f)
+	}
 	if len(f.Players) > 0 && f.shows("scout") {
 		if f.ScoutOpen {
 			c.drawScout(f)
