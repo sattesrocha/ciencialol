@@ -9,13 +9,33 @@ import (
 
 func testItems() map[int]ovItemInfo {
 	return map[int]ovItemInfo{
-		1036: {Name: "Espada Longa", Total: 350},
-		1037: {Name: "Picareta", Total: 875},
-		3133: {Name: "Martelo de Guerra", Total: 1100, From: []int{1036, 1036}},
+		1036: {Name: "Espada Longa", Total: 350, To: []int{3133, 6692}},
+		1037: {Name: "Picareta", Total: 875, To: []int{3071, 6692}},
+		3133: {Name: "Martelo de Guerra", Total: 1100, From: []int{1036, 1036}, To: []int{3071}},
 		3071: {Name: "Cutelo Negro", Total: 3000, From: []int{3133, 1037}, Final: true},
 		6692: {Name: "Eclipse", Total: 2800, From: []int{1036, 1037}, Final: true},
-		3006: {Name: "Grevas", Total: 1100, From: []int{1001}, Final: true, Boots: true},
-		1001: {Name: "Botas", Total: 300},
+		3006: {Name: "Grevas", Total: 1100, From: []int{1001}, Boots: true},
+		1001: {Name: "Botas", Total: 300, To: []int{3006, 3047}},
+		1029: {Name: "Armadura de Pano", Total: 300, To: []int{3047, 3050}},
+		3047: {Name: "Botas Galvanizadas", Total: 1200, From: []int{1001, 1029}, Boots: true},
+		3050: {Name: "Convergência de Zeke", Total: 2200, From: []int{1029, 1037}, Final: true},
+	}
+}
+
+func TestCoreBoots(t *testing.T) {
+	items := testItems()
+	var d ldAll
+	d.ActivePlayer.RiotID = "Eu#BR1"
+	d.AllPlayers = []ldPlayer{{RiotID: "Eu#BR1", ChampionName: "Ezreal", Items: []ldItem{{ItemID: 1029}, {ItemID: 1001}}}}
+	t0 := time.Now()
+	cr := calcCore(&d, items, map[int]time.Time{1029: t0.Add(-time.Minute), 1001: t0})
+	if cr == nil || cr.ID != 3047 || cr.Remain != 600 {
+		t.Fatalf("devia ser a bota: %+v", cr)
+	}
+	// comprou a armadura depois: ainda é a bota (usa mais do que você tem)
+	cr = calcCore(&d, items, map[int]time.Time{1001: t0.Add(-time.Minute), 1029: t0})
+	if cr == nil || cr.ID != 3047 {
+		t.Fatalf("%+v", cr)
 	}
 }
 
@@ -60,7 +80,7 @@ func TestCoreLastBought(t *testing.T) {
 	t0 := time.Now()
 	at := map[int]time.Time{3070: t0.Add(-10 * time.Minute), 1036: t0}
 	cr := calcCore(&d, items, at)
-	if cr == nil || (cr.ID != 3071 && cr.ID != 6692) {
+	if cr == nil || cr.ID != 6692 {
 		t.Fatalf("devia ser o item da Espada (comprada por último): %+v", cr)
 	}
 }

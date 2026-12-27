@@ -31,7 +31,8 @@ type ovItemInfo struct {
 	Name  string
 	Total int
 	From  []int
-	Final bool // item grande (não vira outro item)
+	To    []int // itens que usam este (vazio = item completo)
+	Final bool  // item grande (não vira outro item)
 	Boots bool
 	Icon  string
 }
@@ -195,8 +196,8 @@ func ownedValueAt(id int, items map[int]ovItemInfo, inv map[int]int, at map[int]
 	return v, last
 }
 
-// o item grande que você está montando: o próximo da build importada; sem build, o que você já
-// tem mais partes
+// o item que você está montando: o que usa a peça que você comprou por último (botas também).
+// A build importada (arsenal do Ciência LOL) só desempata quando a mesma peça serve pra vários itens.
 func calcCore(d *ldAll, items map[int]ovItemInfo, at ...map[int]time.Time) *ovCore {
 	var bought map[int]time.Time // quando cada item apareceu no seu inventário
 	if len(at) > 0 {
@@ -210,8 +211,8 @@ func calcCore(d *ldAll, items map[int]ovItemInfo, at ...map[int]time.Time) *ovCo
 	hasBoots := false
 	for _, it := range me.Items {
 		have[it.ItemID] += max(1, it.Count)
-		if items[it.ItemID].Boots {
-			hasBoots = true
+		if inf := items[it.ItemID]; inf.Boots && inf.Total >= 900 {
+			hasBoots = true // já tem bota completa
 		}
 	}
 	inv := func() map[int]int {
@@ -221,62 +222,82 @@ func calcCore(d *ldAll, items map[int]ovItemInfo, at ...map[int]time.Time) *ovCo
 		}
 		return m
 	}
-	pick, val := 0, 0
+	// peça mais nova: item do inventário que ainda vira outro (componente)
+	latest, latestAt := 0, time.Time{}
+	for id := range have {
+		inf, ok := items[id]
+		if !ok || len(inf.To) == 0 {
+			continue
+		}
+		if t := bought[id]; latest == 0 || t.After(latestAt) || (t.Equal(latestAt) && id < latest) {
+			latest, latestAt = id, t
+		}
+	}
+	if latest == 0 {
+		return nil // só itens completos, iniciais ou nada: não está montando nada
+	}
+	known := !latestAt.IsZero() // sem horário (app aberto no meio da partida): qualquer peça vale
+	var contains func(t, x int) bool
+	contains = func(t, x int) bool {
+		for _, f := range items[t].From {
+			if f == x || contains(f, x) {
+				return true
+			}
+		}
+		return false
+	}
+	inBuild := map[int]int{}
 	build := gameSet()
 	if len(build) == 0 {
 		build = buildFor(me)
 	}
-	inBuild := map[int]bool{}
-	for _, id := range build {
-		inBuild[id] = true
+	for i, id := range build {
+		if _, ok := inBuild[id]; !ok {
+			inBuild[id] = i + 1
+		}
 	}
-	for _, id := range build {
-		it, ok := items[id]
-		if !ok || !it.Final || have[id] > 0 || (it.Boots && hasBoots) || it.Total < 1500 {
+	type cand struct{ id, val, order int }
+	var cs []cand
+	for id, it := range items {
+		if have[id] > 0 || len(it.From) == 0 {
 			continue
 		}
-		if v := ownedValue(id, items, inv()); v > 0 { // só se já começou a montar (tem alguma parte)
-			pick, val = id, v
-			break
+		tier2Boots := it.Boots && it.Total >= 900 && it.Total <= 1400
+		if !(it.Final && !it.Boots && it.Total >= 1500) && !tier2Boots {
+			continue
 		}
+		if tier2Boots && hasBoots {
+			continue
+		}
+		if known && !contains(id, latest) {
+			continue
+		}
+		v := ownedValue(id, items, inv())
+		if v <= 0 {
+			continue
+		}
+		cs = append(cs, cand{id, v, inBuild[id]})
 	}
-	if pick == 0 {
-		type cand struct {
-			id, val int
-			last    time.Time
-		}
-		var cs []cand
-		for id, it := range items {
-			if !it.Final || it.Boots || it.Total < 2000 || have[id] > 0 {
-				continue
-			}
-			if v, last := ownedValueAt(id, items, inv(), bought); v > 0 {
-				cs = append(cs, cand{id, v, last})
-			}
-		}
-		sort.Slice(cs, func(i, j int) bool {
-			// o item da peça comprada por último (ex.: comprou a parte da Manopla depois da Lágrima)
-			if !cs[i].last.Equal(cs[j].last) {
-				return cs[i].last.After(cs[j].last)
-			}
-			if inBuild[cs[i].id] != inBuild[cs[j].id] {
-				return inBuild[cs[i].id]
-			}
-			if cs[i].val != cs[j].val {
-				return cs[i].val > cs[j].val
-			}
-			if items[cs[i].id].Total != items[cs[j].id].Total {
-				return items[cs[i].id].Total < items[cs[j].id].Total
-			}
-			return cs[i].id < cs[j].id
-		})
-		if len(cs) > 0 {
-			pick, val = cs[0].id, cs[0].val
-		}
-	}
-	if pick == 0 || val <= 0 { // sem nenhuma parte comprada: não está montando item, não mostra
+	if len(cs) == 0 {
 		return nil
 	}
+	sort.Slice(cs, func(i, j int) bool {
+		a, b := cs[i], cs[j]
+		if a.val != b.val { // usa mais do que você já tem
+			return a.val > b.val
+		}
+		if (a.order > 0) != (b.order > 0) { // empate: o que está na build importada
+			return a.order > 0
+		}
+		if a.order > 0 && a.order != b.order {
+			return a.order < b.order
+		}
+		if items[a.id].Total != items[b.id].Total { // mais perto de fechar
+			return items[a.id].Total < items[b.id].Total
+		}
+		return a.id < b.id
+	})
+	pick, val := cs[0].id, cs[0].val
 	it := items[pick]
 	return &ovCore{ID: pick, Name: it.Name, Remain: max(0, it.Total-val), Gold: int(d.ActivePlayer.CurrentGold), Icon: it.Icon}
 }

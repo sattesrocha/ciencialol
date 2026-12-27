@@ -1027,7 +1027,7 @@ func (o *overlayApp) ensureGameData(d *ldAll) {
 							}
 						}
 						store := it.InStore == nil || *it.InStore
-						info[it.ID] = ovItemInfo{Name: it.Name, Total: it.PriceTotal, From: it.From, Boots: boots, Icon: it.IconPath,
+						info[it.ID] = ovItemInfo{Name: it.Name, Total: it.PriceTotal, From: it.From, To: it.To, Boots: boots, Icon: it.IconPath,
 							Final: len(it.To) == 0 && store && it.RequiredChampion == "" && it.RequiredAlly == "" && it.ID < 100000}
 					}
 					o.mu.Lock()
