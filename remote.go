@@ -941,6 +941,36 @@ func (r *remoteApp) stopServer() {
 	}
 }
 
+// Esta janela soltou o controle pra outra. Se a outra for fechada, a porta fica livre: retoma
+// (senão o aceitar partida, o automático e o link do celular param até reabrir o app).
+func (r *remoteApp) reclaimLoop() {
+	for {
+		time.Sleep(10 * time.Second)
+		r.mu.RLock()
+		retired, port, on := r.retired, r.cfg.Port, r.cfg.Enabled
+		r.mu.RUnlock()
+		if !retired {
+			return
+		}
+		ln, err := net.Listen("tcp", ":"+strconv.Itoa(port))
+		if err != nil {
+			continue // a outra janela continua aberta
+		}
+		ln.Close()
+		r.mu.Lock()
+		r.retired = false
+		r.mu.Unlock()
+		r.addLog("A outra janela do Ciência LOL fechou: esta voltou a cuidar do celular e do automático")
+		if on {
+			if err := r.startServer(); err != nil {
+				r.addLog("Não deu pra religar o controle pelo celular: " + err.Error())
+			}
+		}
+		r.ntfyApply()
+		return
+	}
+}
+
 // pede pro Ciência LOL que já está na porta (mesma chave, mesmo PC) soltar o controle
 func (r *remoteApp) askHandoff(port int) bool {
 	req, _ := http.NewRequest("POST", "http://127.0.0.1:"+strconv.Itoa(port)+"/api/handoff", nil)
@@ -1115,6 +1145,7 @@ func (r *remoteApp) handler() http.Handler {
 			r.mu.Unlock()
 			r.stopServer()
 			r.addLog("Outra janela do Ciência LOL assumiu o controle pelo celular")
+			go r.reclaimLoop()
 		}()
 		return ok, nil
 	})
