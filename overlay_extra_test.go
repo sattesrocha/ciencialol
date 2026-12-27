@@ -104,12 +104,17 @@ func TestTimersAlerts(t *testing.T) {
 	d.GameData.GameTime = 21 * 60
 	d.Events.Events = []ldEvent{{EventName: "DragonKill", EventTime: 18 * 60}}
 	tm := calcTimers(&d)
-	if tm.Dragon != 120 || tm.Baron != 0 || tm.Herald != -1 { // Barão vivo: o Arauto já saiu
+	if tm.Dragon != 120 || tm.Baron != 0 || tm.Herald != -1 || tm.Grubs != -1 { // 21:00: só o Barão
 		t.Fatalf("%+v", tm)
 	}
-	d.GameData.GameTime = 17 * 60
-	if tm2 := calcTimers(&d); tm2.Herald != 0 || tm2.Baron != 180 {
-		t.Fatalf("antes do Barão: %+v", tm2)
+	for _, c := range []struct {
+		at                   float64
+		grubs, herald, baron float64
+	}{{5 * 60, 180, -1, -1}, {10 * 60, 0, -1, -1}, {15 * 60, -1, 0, -1}, {17 * 60, -1, 0, -1}, {19*60 + 50, -1, -1, 10}} {
+		d.GameData.GameTime = c.at
+		if x := calcTimers(&d); x.Grubs != c.grubs || x.Herald != c.herald || x.Baron != c.baron {
+			t.Fatalf("aos %v: %+v", c.at, x)
+		}
 	}
 	d.GameData.GameTime = 21 * 60
 	d.AllPlayers = []ldPlayer{{RiotID: "Eu#BR1", Team: "ORDER"}, {Team: "ORDER"}, {Team: "ORDER"}, {Team: "ORDER"}, {Team: "ORDER"},
@@ -145,7 +150,8 @@ func TestRenderExtras(t *testing.T) {
 	cr := &ovCore{ID: 3071, Name: "Cutelo Negro", Remain: 1900, Gold: 900}
 	tm := &ovTimers{Dragon: 125, Herald: 0, Baron: 0}
 	f := ovFrame{W: 1920, H: 1080, Core: cr, Timers: tm,
-		Alerts: []ovAlert{{"3 inimigos mortos por 28s: dá Barão", "good"}, {"Zed chegou no 6 antes de você: cuidado", "bad"}}}
+		Alerts: []ovAlert{{"3 inimigos mortos por 28s: dá Barão", "good"}},
+		Foe:    []ovAlert{{"Zed chegou no 6 antes de você", "bad"}, {"Zed fechou Cutelo Negro", "bad"}}}
 	img, hits, _ := renderOverlayHits(f)
 	if img == nil || len(hits) < 4 {
 		t.Fatal("sem painéis")

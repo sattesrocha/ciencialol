@@ -3971,13 +3971,13 @@ const OV_SECTIONS=[
   {t:"📊 Painéis da partida", d:"Ficam no canto; segure o título pra mover e use o – pra minimizar.", items:[
     ["core","Fechando item","Quando você começa a comprar as partes de um item: qual é e quanto ouro falta pra fechar. Se as peças servirem pra mais de um item, clique no que você está montando."],
     ["death","Tela de morte","Enquanto você está morto e montando um item: em quanto tempo renasce e o ouro que falta."],
-    ["timers","Dragão, Arauto e Barão","Tempo pro próximo de cada um, sem abrir o placar."],
+    ["timers","Dragão e objetivos do Barão","Tempo pro próximo dragão e pro que nasce no covil do Barão: Acuaminas, depois Arauto, depois Barão."],
     ["metrics","Desempenho","Farm, ouro, visão e participação, comparando com a sua média."],
     ["items","Valor em itens","Diferença de ouro em itens por rota e do time."],
     ["skills","Ordem de habilidades","Qual habilidade evoluir quando sobra ponto."]]},
   {t:"🔔 Avisos rápidos", d:"Aparecem no alto da tela só quando importa e somem sozinhos.", items:[
     ["objective","Janela de objetivo","Inimigos mortos por bastante tempo: dá dragão, Barão, Arauto ou torre."],
-    ["spike","Pico do inimigo da rota","O inimigo da sua rota chegou no 6 antes de você ou fechou um item grande."]]},
+    ["spike","Pico do inimigo da rota","O inimigo da sua rota chegou no 6 antes de você ou fechou um item grande. Aparece por 15 s ao lado, embaixo do Fechando item."]]},
 ];
 async function renderOverlayMenu(){
   const box=$("#ovBox"); if(!box) return;
@@ -4274,6 +4274,11 @@ $("#admSave").onclick=async()=>{
 /* ============ NOVIDADES ============ */
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
+  { id:"2026-12-27n", date:"27 de dezembro", items:[
+    ["🐛","<b>Acuaminas</b> nos timers: Acuaminas (8:00), depois Arauto (15:00), depois Barão (20:00)."],
+    ["⚔️","<b>Inimigo da rota</b>: o aviso de nível 6 e de item fechado aparece ao lado, embaixo do Fechando item, por 15 segundos."],
+    ["🔧","<b>Fechando item</b>: o – de minimizar funciona."],
+  ]},
   { id:"2026-12-27m", date:"27 de dezembro", items:[
     ["🔧","<b>Duas janelas do app abertas</b>: quando a mais nova é fechada, a outra volta a aceitar partida, cuidar do automático e do link do celular sozinha."],
   ]},

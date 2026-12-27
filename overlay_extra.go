@@ -77,7 +77,7 @@ type ovAlert struct {
 }
 
 type ovTimers struct {
-	Dragon, Herald, Baron float64 // segundos até nascer; 0 = vivo; -1 = não aparece
+	Dragon, Grubs, Herald, Baron float64 // segundos até nascer; 0 = vivo; -1 = não aparece
 }
 
 // conjunto do arsenal desta partida (lido do LoL no começo da partida)
@@ -408,7 +408,7 @@ func (d *ldAll) myTeam() string {
 // timers de dragão, Arauto e Barão a partir dos eventos da partida
 func calcTimers(d *ldAll) ovTimers {
 	t := d.GameData.GameTime
-	lastDragon, lastBaron, heraldDead := -1.0, -1.0, false
+	lastDragon, lastBaron, heraldDead, grubs := -1.0, -1.0, false, 0
 	for _, e := range d.Events.Events {
 		switch e.EventName {
 		case "DragonKill":
@@ -417,6 +417,8 @@ func calcTimers(d *ldAll) ovTimers {
 			lastBaron = e.EventTime
 		case "HeraldKill":
 			heraldDead = true
+		case "HordeKill": // cada Acuamina
+			grubs++
 		}
 	}
 	next := func(first, respawn, last float64) float64 {
@@ -426,12 +428,16 @@ func calcTimers(d *ldAll) ovTimers {
 		}
 		return math.Max(0, at-t)
 	}
-	tm := ovTimers{Dragon: next(5*60, 5*60, lastDragon), Baron: next(20*60, 6*60, lastBaron), Herald: -1}
-	if !heraldDead && t < 19*60+45 { // o Arauto sai do mapa antes de o Barão nascer
-		tm.Herald = next(16*60, 0, -1)
-	}
-	if t < 14*60 { // Barão ainda longe: não ocupa espaço
-		tm.Baron = -1
+	// No covil do Barão, um de cada vez: Acuaminas (8:00 até 14:45, uma vez só), Arauto (15:00 até
+	// 19:45) e Barão (20:00, volta 6 min depois). A barrinha mostra só o que vem a seguir ali.
+	tm := ovTimers{Dragon: next(5*60, 5*60, lastDragon), Grubs: -1, Herald: -1, Baron: -1}
+	switch {
+	case grubs < 3 && t < 14*60+45:
+		tm.Grubs = next(8*60, 0, -1)
+	case !heraldDead && t < 19*60+45:
+		tm.Herald = next(15*60, 0, -1)
+	default:
+		tm.Baron = next(20*60, 6*60, lastBaron)
 	}
 	return tm
 }
@@ -479,6 +485,9 @@ func calcAlerts(d *ldAll, cfg ovConfig, tm ovTimers) []ovAlert {
 			if tm.Herald == 0 {
 				obj = append(obj, "Arauto")
 			}
+			if tm.Grubs == 0 {
+				obj = append(obj, "Acuaminas")
+			}
 			what := "torre"
 			if len(obj) > 0 {
 				what = strings.Join(obj, " ou ")
@@ -520,7 +529,7 @@ func (s *ovSpike) step(d *ldAll, items map[int]ovItemInfo) []ovAlert {
 	if foe != nil {
 		if foe.Level >= 6 && me.Level < 6 && !s.seen["lv6"] {
 			s.seen["lv6"] = true
-			s.alerts = append(s.alerts, timedAlert{ovAlert{foe.ChampionName + " chegou no 6 antes de você: cuidado", "bad"}, now.Add(8 * time.Second)})
+			s.alerts = append(s.alerts, timedAlert{ovAlert{foe.ChampionName + " chegou no 6 antes de você", "bad"}, now.Add(15 * time.Second)})
 		}
 		if foe.Level >= 6 {
 			s.seen["lv6"] = true
@@ -533,7 +542,7 @@ func (s *ovSpike) step(d *ldAll, items map[int]ovItemInfo) []ovAlert {
 			if !s.items[it.ItemID] {
 				s.items[it.ItemID] = true
 				if s.init { // na primeira leitura (app aberto no meio da partida) não avisa o que ele já tinha
-					s.alerts = append(s.alerts, timedAlert{ovAlert{foe.ChampionName + " fechou " + info.Name, "bad"}, now.Add(8 * time.Second)})
+					s.alerts = append(s.alerts, timedAlert{ovAlert{foe.ChampionName + " fechou " + info.Name, "bad"}, now.Add(15 * time.Second)})
 				}
 			}
 		}
@@ -669,6 +678,9 @@ func (c *ovCanvas) drawTimers(f ovFrame) {
 	var rows []row
 	if tm.Dragon >= 0 {
 		rows = append(rows, row{"Dragão", tm.Dragon, color.NRGBA{235, 140, 80, 255}})
+	}
+	if tm.Grubs >= 0 {
+		rows = append(rows, row{"Acuaminas", tm.Grubs, color.NRGBA{170, 120, 220, 255}})
 	}
 	if tm.Herald >= 0 {
 		rows = append(rows, row{"Arauto", tm.Herald, color.NRGBA{150, 120, 230, 255}})
@@ -816,4 +828,29 @@ func coreKey(c *ovCore) string {
 		return "escolha entre " + strings.Join(n, ", ")
 	}
 	return fmt.Sprintf("%s (%d)", c.Name, c.ID)
+}
+
+// avisos do inimigo da rota (15 s), ao lado, logo abaixo do "Fechando item"
+func (c *ovCanvas) drawFoe(f ovFrame) {
+	if len(f.Foe) == 0 {
+		return
+	}
+	pad, lh, head := c.px(10), c.px(24), c.px(24)
+	w := c.px(236)
+	h := head + c.px(6) + lh*len(f.Foe) + c.px(6)
+	dx, dy := f.W-w-c.px(16), int(0.30*float64(f.H))
+	if r, ok := c.panels["core"]; ok { // embaixo do painel do item, com a mesma largura
+		w = max(w, r.Dx())
+		dx, dy = r.Max.X-w, r.Max.Y+c.px(6)
+	}
+	x, y := c.place(f, "foe", dx, dy, w, h)
+	c.panel(x, y, w, h, head)
+	c.hits = append(c.hits, ovHit{image.Rect(x, y, x+w, y+head), "drag:foe"})
+	c.text(x+pad, y+c.px(16.5), "Inimigo da rota", 11.5, color.NRGBA{235, 110, 110, 255}, true)
+	yy := y + head + c.px(6)
+	for _, a := range f.Foe {
+		c.box(x+pad, yy+c.px(4), c.px(3), lh-c.px(8), 1.5*c.s, 0, color.NRGBA{235, 90, 90, 230}, color.NRGBA{})
+		c.text(x+pad+c.px(9), yy+lh/2+c.px(4), c.fit(a.Text, 12, true, w-2*pad-c.px(9)), 12, ovTitle, true)
+		yy += lh
+	}
 }

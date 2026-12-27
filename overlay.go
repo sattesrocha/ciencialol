@@ -475,10 +475,18 @@ func (o *overlayApp) framePos(cfg ovConfig, w, h int) map[string]image.Point {
 func (o *overlayApp) press(x, y int) {
 	o.mu.Lock()
 	act := ""
-	for _, h := range o.hits {
-		if image.Pt(x, y).In(h.R) {
+	for _, h := range o.hits { // botões (–, ×, ícones) antes da área de arrastar que fica por baixo deles
+		if image.Pt(x, y).In(h.R) && !strings.HasPrefix(h.Action, "drag:") {
 			act = h.Action
 			break
+		}
+	}
+	if act == "" {
+		for _, h := range o.hits {
+			if image.Pt(x, y).In(h.R) {
+				act = h.Action
+				break
+			}
 		}
 	}
 	c := o.cfg
@@ -918,7 +926,7 @@ func (o *overlayApp) step() time.Duration {
 		f.Alerts = calcAlerts(d, cfg, tm)
 		if cfg.Spike && len(items) > 0 {
 			o.mu.Lock()
-			f.Alerts = append(f.Alerts, o.spike.step(d, items)...)
+			f.Foe = o.spike.step(d, items)
 			o.mu.Unlock()
 		}
 		if cfg.Skills {
@@ -1132,6 +1140,7 @@ type ovFrame struct {
 	DeathCore *ovCore
 	Timers    *ovTimers
 	Alerts    []ovAlert
+	Foe       []ovAlert // avisos do inimigo da rota (ao lado)
 	Min       map[string]bool
 }
 
@@ -1168,10 +1177,13 @@ func (f ovFrame) sig() string {
 		fmt.Fprintf(&b, "/%d/%d", f.DeathCore.ID, (f.DeathCore.Remain-f.DeathCore.Gold)/25)
 	}
 	if t := f.Timers; t != nil {
-		fmt.Fprintf(&b, "|tm%d/%d/%d", int(math.Ceil(t.Dragon)), int(math.Ceil(t.Herald)), int(math.Ceil(t.Baron)))
+		fmt.Fprintf(&b, "|tm%d/%d/%d/%d", int(math.Ceil(t.Dragon)), int(math.Ceil(t.Grubs)), int(math.Ceil(t.Herald)), int(math.Ceil(t.Baron)))
 	}
 	for _, a := range f.Alerts {
 		b.WriteString("|a" + a.Text)
+	}
+	for _, a := range f.Foe {
+		b.WriteString("|f" + a.Text)
 	}
 	fmt.Fprintf(&b, "|m%v", f.Min)
 	return b.String()

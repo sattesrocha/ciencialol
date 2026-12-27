@@ -299,6 +299,9 @@ func renderOverlayHits(f ovFrame) (*image.RGBA, []ovHit, map[string]image.Rectan
 	if len(f.Alerts) > 0 && f.shows("alerts") {
 		c.drawAlerts(f)
 	}
+	if len(f.Foe) > 0 && f.shows("foe") {
+		c.drawFoe(f)
+	}
 	if len(f.Players) > 0 && f.shows("scout") {
 		if f.ScoutOpen {
 			c.drawScout(f)
