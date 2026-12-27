@@ -122,6 +122,7 @@ func main() {
 	w.Bind("logPage", func(s string) {
 		logStep("tela: " + s)
 	})
+	w.Bind("roomLog", func(s string) { roomLog(dir, s) })
 	w.Bind("loadState", func() string {
 		b, err := os.ReadFile(statePath)
 		if err != nil {
@@ -327,6 +328,23 @@ var startLogPath string
 func startLog(dir string) {
 	startLogPath = filepath.Join(dir, "inicio.log")
 	_ = os.WriteFile(startLogPath, nil, 0o644)
+}
+
+// salas.log: o que aconteceu ao criar, procurar e entrar nas salas online (pra achar problema de conexão)
+func roomLog(dir, s string) {
+	p := filepath.Join(dir, "salas.log")
+	if st, err := os.Stat(p); err == nil && st.Size() > 512<<10 {
+		os.Rename(p, p+".old")
+	}
+	f, err := os.OpenFile(p, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o644)
+	if err != nil {
+		return
+	}
+	if len(s) > 400 {
+		s = s[:400]
+	}
+	fmt.Fprintf(f, "%s  v%s  %s\n", time.Now().Format("01-02 15:04:05.000"), AppVersion, s)
+	f.Close()
 }
 
 func logStep(s string) {

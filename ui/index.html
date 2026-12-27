@@ -2300,6 +2300,7 @@ const R = {
   OFF_KICK:30000, // quem ficar sem sinal 30s sai da lista (pode entrar de novo)
   brokers(){ return (S.brokers && S.brokers.length) ? S.brokers : BROKERS; },
   mirrors: [], lastMk: "",
+  log(m){ try{ window.roomLog && window.roomLog(`${this.mode||"-"} ${this.code||""} ${m}`); }catch(e){} },
   endMirrors(){ (this.mirrors||[]).forEach(m=>{ try{ m.end(); }catch(e){} }); this.mirrors=[]; },
   // publica o aviso da sala no servidor do anfitrião e em todos os outros
   pubMk(obj, after){ const code=this.code, p=JSON.stringify({...obj, u:this.url||""}); this.lastMk=p;
@@ -2309,7 +2310,7 @@ const R = {
   clearTimers(){ this.timers.forEach(t=>clearInterval(t)); this.timers=[]; },
   newMQ(will, urls, code, pw){
     const mq = new MiniMQTT(urls || this.brokers(), {clientId:"rdc", will, crypt: RoomCrypt(code || this.code, pw===undefined ? this.pw : pw)});
-    mq.onstatus = st => { this.net = st==="connected"?"on":(st==="closed"?"off":"warn"); renderOnline(); };
+    mq.onstatus = st => { if(st!=="connected" && this.net==="on") this.log(`conexão: ${st}`); this.net = st==="connected"?"on":(st==="closed"?"off":"warn"); renderOnline(); };
     return mq;
   },
   // guarda a sala pra poder voltar depois de fechar o programa
@@ -2340,6 +2341,7 @@ const R = {
     for(let attempt=0; attempt<8; attempt++){
       const code = "RDC-" + String(10 + Math.floor(Math.random()*90));
       const free = await this.probe(code);
+      this.log(`criar: ${code} livre=${free} servidor=${this.lastUrl||"?"}`);
       if(free===null){ this.fail("Não consegui conectar a nenhum dos servidores das salas. Verifique a internet (ou se algum antivírus/firewall está bloqueando o Ciência LOL) e tente de novo."); return true; }
       if(free){ this.startHost(code, this.lastUrl, false); return true; }
     }
@@ -2369,7 +2371,7 @@ const R = {
     // se o programa cair/fechar, a sala fica "em pausa" (e não fechada)
     this.sentSync = "";
     this.mq = this.newMQ({topic: base+"/state", payload: JSON.stringify({closed:false, away:true, code, hostTs:Date.now()}), retain:true}, urls, code);
-    this.mq.opts.onconnect = () => { this.url = this.mq.urls[this.mq.urlIdx % this.mq.urls.length]; this.mkAt = 0; this.mq.subscribe(base+"/in"); this.publish(); this.remember(); };
+    this.mq.opts.onconnect = () => { this.url = this.mq.urls[this.mq.urlIdx % this.mq.urls.length]; this.mkAt = 0; this.log(`anfitrião conectado em ${this.url}`); this.mq.subscribe(base+"/in"); this.publish(); this.remember(); };
     // o aviso da sala ("/mk") vai pra todos os servidores: quem só alcança outro servidor também vê a sala
     this.endMirrors(); this.lastMk = "";
     this.mirrors = this.brokers().map(u=>{ const m=this.newMQ(null, [u], code); m.onstatus=()=>{};
@@ -2543,6 +2545,7 @@ const R = {
       if(!resumeId){
         toast("Procurando a sala…", 2500);
         const f = await this.findRoom(code);
+        this.log(`procurar ${code}: ${f ? `achou em ${f.url} anfitrião=${f.env.u||"(versão antiga)"} fechada=${!!f.env.closed} fora=${!!f.env.away}` : "não achou em nenhum servidor"}`);
         if(!f){ toast(`Sala ${code} não encontrada.`); return; }
         if(f.env.closed){ toast(`A sala ${code} foi fechada.`); return; }
         // sala sem senha: entra só com o código
@@ -2552,7 +2555,7 @@ const R = {
           // talvez seja a senha mestre
           let real=null;
           try{ if(f.env.seal && window.roomOpen){ const o=JSON.parse(await window.roomOpen(f.env.seal, pw)); if(o && o.pw && RoomCrypt(code, o.pw).chk===f.env.chk) real=o.pw; } }catch(e){}
-          if(!real){ toast("🔒 Senha incorreta"); const i=$("#joinPw"); if(i){ i.focus(); i.select(); } return; }
+          if(!real){ this.log(`senha incorreta ${code}`); toast("🔒 Senha incorreta"); const i=$("#joinPw"); if(i){ i.focus(); i.select(); } return; }
           pw = real; toast("🔑 Entrando com a senha mestre");
         }
         this.foundUrl = f.url; this.hostUrl = typeof f.env.u==="string" && /^wss:\/\//.test(f.env.u) ? f.env.u : "";
@@ -2573,6 +2576,7 @@ const R = {
     let gotState=false;
     const attempt = (k) => {
       if(this.mode!=="guest" || this.code!==code || gotState) return;
+      this.log(`entrar ${code}: tentativa ${k+1}/${list.length} ${list[k]||"(acabou)"}`);
       if(k>=list.length){ this.leave(true); this.forget(); toast(`Sala ${code} não encontrada (ou a senha mudou).`); return; }
       if(this.mq) this.mq.end();
       const mq = this.mq = this.newMQ({topic: base+"/in", payload: JSON.stringify({type:"leave", id:this.me.id}), retain:false}, [list[k]], code, pw);
@@ -2583,7 +2587,7 @@ const R = {
           if(a||b||c2||d){ save(); refreshLibIfOpen(); if(current && !busy) renderResults(false); } return; }
         if(t!==base+"/state" || this.mq!==mq) return; let o; try{ o=JSON.parse(p); }catch(e){ return; }
         if(o.closed){ if(gotState){ this.leave(true); this.forget(); toast("O anfitrião fechou a sala"); } else if(k===list.length-1){ this.leave(true); this.forget(); toast(`A sala ${code} foi fechada.`); } return; }
-        if(!gotState){ gotState=true; this.url=list[k]; this.remember(); toast(o.away?`Sala ${code} encontrada. Esperando o anfitrião voltar…`:`Você entrou na sala ${code}!`); this.send({type:"join"}); setTimeout(()=>this.shareSync(),800); }
+        if(!gotState){ gotState=true; this.url=list[k]; this.log(`entrou ${code} por ${list[k]} anfitrião fora=${!!o.away}`); this.remember(); toast(o.away?`Sala ${code} encontrada. Esperando o anfitrião voltar…`:`Você entrou na sala ${code}!`); this.send({type:"join"}); setTimeout(()=>this.shareSync(),800); }
         if(o.away){ if(!this.hostAway){ this.hostAway=true; if(!ret) toast("O anfitrião saiu. Esperando ele voltar…"); } renderOnline(); return; }
         if(this.hostAway){ this.hostAway=false; this.send({type:"join"}); setTimeout(()=>this.shareSync(),800); toast("O anfitrião voltou!"); }
         this.onState(o, ret);
@@ -2719,9 +2723,12 @@ $("#clearTable").onclick=()=>{
   if(R.mode==="host") R.publish();
   toast("Mesa limpa 🧹 (o sorteio continua no Histórico)");
 };
+let roomListLog="";
 function renderRoomList(){
   const box=$("#roomList"); if(!box || R.mode || !$("#v-sorteio").classList.contains("on")){ if(R.roomWatch) R.unwatchRooms(); return; }
-  const list=R.roomsList().filter(r=>(r.kind==="free")===(uiMode==="free")); // cada aba mostra as salas do seu tipo
+  const all=R.roomsList(), list=all.filter(r=>(r.kind==="free")===(uiMode==="free")); // cada aba mostra as salas do seu tipo
+  const lg=all.map(r=>`${r.code}${r.kind==="free"?"F":"S"}${r.ativa?"+":"-"}${Math.round(r.age/1000)}s`).join(" ");
+  if(lg!==roomListLog){ roomListLog=lg; R.log(`lista (aba ${uiMode}): ${lg||"vazia"}`); }
   const html = !R.roomsReady ? `<div class="rooms-empty">Procurando salas…</div>` : !list.length ? `<div class="rooms-empty">Nenhuma sala aberta agora</div>`
     : list.map(r=>{ const ativa=r.ativa; const desde=r.since?Math.max(1,Math.round((Date.now()-r.since)/60000)):0;
         return `<button class="roomitem${ativa?"":" off"}" data-room="${esc(r.code)}" data-free="${r.open?1:""}" title="${r.open?"Sala sem senha: clique pra entrar":"Sala com senha"}"><b>${r.open?"🔓":"🔒"} ${esc(r.code)}</b><span>👑 ${esc(r.host||"?")}</span><span>${ativa?`${r.n}/5`:"anfitrião fora"}</span><small>${desde?(desde<60?`há ${desde} min`:`há ${Math.floor(desde/60)}h${String(desde%60).padStart(2,"0")}`):""}</small></button>`; }).join("");
@@ -4291,6 +4298,7 @@ $("#admSave").onclick=async()=>{
 const NEWS = [
   { id:"2026-12-27p", date:"27 de dezembro", items:[
     ["🔧","<b>Salas online</b>: a sala agora é anunciada em todos os servidores, então aparece na lista pra todo mundo, e quem entra vai direto pro servidor do anfitrião. A lista também não depende mais do relógio do PC de quem criou."],
+    ["🔧","<b>Salas online</b>: o app passa a anotar num arquivo o que acontece ao procurar e entrar nas salas, pra achar o problema quando uma sala não abre."],
   ]},
   { id:"2026-12-27o", date:"27 de dezembro", items:[
     ["🔧","<b>Fechando item</b>: se você não clicar no item, a janelinha some em 20 segundos e volta na próxima compra."],
