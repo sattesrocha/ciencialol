@@ -32,13 +32,18 @@ func TestCoreItem(t *testing.T) {
 	if l, _ := coreLine(cr); l != "Faltam 1.000 de ouro" {
 		t.Fatal(l)
 	}
-	// com build importada: o próximo da build vale mesmo sem partes
+	// com build importada: segue a ordem, mas só o item que já tem alguma parte
 	lastBuild.Lock()
 	lastBuild.champ, lastBuild.items, lastBuild.at = "Darius", []int{3006, 6692, 3071}, time.Now()
 	lastBuild.Unlock()
 	cr = calcCore(&d, items)
-	if cr == nil || cr.ID != 6692 || cr.Remain != 2800 {
+	if cr == nil || cr.ID != 3071 {
 		t.Fatalf("build: %+v", cr)
+	}
+	// sem nenhuma parte comprada: não mostra nada
+	d.AllPlayers[0].Items = []ldItem{{ItemID: 3006, Count: 1}}
+	if cr = calcCore(&d, items); cr != nil {
+		t.Fatalf("sem parte: %+v", cr)
 	}
 	lastBuild.Lock()
 	lastBuild.items = nil
@@ -56,20 +61,9 @@ func TestTimersAlerts(t *testing.T) {
 	}
 	d.AllPlayers = []ldPlayer{{RiotID: "Eu#BR1", Team: "ORDER"}, {Team: "ORDER"}, {Team: "ORDER"}, {Team: "ORDER"}, {Team: "ORDER"},
 		{Team: "CHAOS", IsDead: true, RespawnTimer: 30}, {Team: "CHAOS", IsDead: true, RespawnTimer: 25}, {Team: "CHAOS", IsDead: true, RespawnTimer: 5}, {Team: "CHAOS"}, {Team: "CHAOS"}}
-	cfg := ovConfig{Objective: true, Numbers: true}
+	cfg := ovConfig{Objective: true}
 	a := calcAlerts(&d, cfg, tm)
 	if len(a) != 1 || a[0].Text != "2 inimigos mortos por 25s: dá Barão ou Arauto" {
-		t.Fatalf("%+v", a)
-	}
-	// time em menos
-	for i := range d.AllPlayers {
-		d.AllPlayers[i].IsDead = false
-	}
-	for i := 1; i <= 3; i++ {
-		d.AllPlayers[i].IsDead, d.AllPlayers[i].RespawnTimer = true, float64(10*i)
-	}
-	a = calcAlerts(&d, cfg, tm)
-	if len(a) != 1 || a[0].Text != "Vocês estão 2v5 por 20s: não lute" {
 		t.Fatalf("%+v", a)
 	}
 }

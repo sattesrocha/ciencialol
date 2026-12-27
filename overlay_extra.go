@@ -155,8 +155,10 @@ func calcCore(d *ldAll, items map[int]ovItemInfo) *ovCore {
 		if !ok || !it.Final || have[id] > 0 || (it.Boots && hasBoots) || it.Total < 1500 {
 			continue
 		}
-		pick, val = id, ownedValue(id, items, inv())
-		break
+		if v := ownedValue(id, items, inv()); v > 0 { // só se já começou a montar (tem alguma parte)
+			pick, val = id, v
+			break
+		}
 	}
 	if pick == 0 {
 		type cand struct{ id, val int }
@@ -182,7 +184,7 @@ func calcCore(d *ldAll, items map[int]ovItemInfo) *ovCore {
 			pick, val = cs[0].id, cs[0].val
 		}
 	}
-	if pick == 0 {
+	if pick == 0 || val <= 0 { // sem nenhuma parte comprada: não está montando item, não mostra
 		return nil
 	}
 	it := items[pick]
@@ -275,17 +277,6 @@ func calcAlerts(d *ldAll, cfg ovConfig, tm ovTimers) []ovAlert {
 				what = strings.Join(obj, " ou ")
 			}
 			out = append(out, ovAlert{fmt.Sprintf("%d inimigos mortos por %ds: dá %s", long, int(minT), what), "good"})
-		}
-	}
-	if cfg.Numbers {
-		us, them := 5-len(deadUs), 5-len(deadThem)
-		switch {
-		case them-us >= 2:
-			sort.Float64s(deadUs)
-			t := deadUs[min(len(deadUs)-1, them-us-2)] // até a diferença cair pra 1
-			out = append(out, ovAlert{fmt.Sprintf("Vocês estão %dv%d por %ds: não lute", us, them, int(t)), "bad"})
-		case us-them >= 2 && len(out) == 0:
-			out = append(out, ovAlert{fmt.Sprintf("Vocês estão %dv%d: hora de pressionar", us, them), "good"})
 		}
 	}
 	return out

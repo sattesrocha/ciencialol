@@ -40,7 +40,6 @@ type ovConfig struct {
 	Death     bool `json:"death"`     // painel enquanto você está morto
 	Core      bool `json:"core"`      // item principal e ouro que falta
 	Objective bool `json:"objective"` // inimigos mortos: dá objetivo
-	Numbers   bool `json:"numbers"`   // 5v3 / 3v5
 	Spike     bool `json:"spike"`     // pico do inimigo da rota
 	Timers    bool `json:"timers"`    // dragão, Arauto, Barão
 	// painéis novos minimizados
@@ -690,7 +689,7 @@ func overlayInit(dir string) {
 	o := overlay
 	o.path = filepath.Join(dir, "overlay.json")
 	o.cfg = ovConfig{On: true, Loading: true, Metrics: true, Items: true, Skills: true, Sel: true, ImportOnLock: true, Remind: true,
-		Death: true, Core: true, Objective: true, Numbers: true, Spike: true, Timers: true}
+		Death: true, Core: true, Objective: true, Spike: true, Timers: true}
 	if b, err := os.ReadFile(o.path); err == nil {
 		_ = json.Unmarshal(b, &o.cfg)
 	}
@@ -762,7 +761,7 @@ func (o *overlayApp) step() time.Duration {
 		}
 		return time.Second
 	}
-	if !cfg.On || !(cfg.Loading || cfg.Metrics || cfg.Items || cfg.Skills || cfg.Death || cfg.Core || cfg.Objective || cfg.Numbers || cfg.Spike || cfg.Timers) {
+	if !cfg.On || !(cfg.Loading || cfg.Metrics || cfg.Items || cfg.Skills || cfg.Death || cfg.Core || cfg.Objective || cfg.Spike || cfg.Timers) {
 		o.hide()
 		return 2 * time.Second
 	}
@@ -885,7 +884,7 @@ func (o *overlayApp) step() time.Duration {
 		if cfg.Core {
 			f.Core = core
 		}
-		if me := d.me(); cfg.Death && me != nil && me.IsDead {
+		if me := d.me(); cfg.Death && me != nil && me.IsDead && core != nil { // só se está montando um item
 			f.Dead, f.Respawn, f.DeathCore = true, me.RespawnTimer, core
 		}
 		tm := calcTimers(d)

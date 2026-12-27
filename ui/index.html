@@ -3950,7 +3950,7 @@ setInterval(async()=>{ // na seleção de campeões, avisa uma vez que o time es
   if(!$("#v-celular").classList.contains("on")) toast("⚔️ Seu time já está na aba Celular, em Partida atual", 6000);
 }, 3000);
 // ---- aba Overlay: liga e desliga cada parte ----
-const OV_DEF={on:true,loading:true,metrics:true,items:true,skills:true,sel:true,importOnLock:true,remind:true,death:true,core:true,objective:true,numbers:true,spike:true,timers:true};
+const OV_DEF={on:true,loading:true,metrics:true,items:true,skills:true,sel:true,importOnLock:true,remind:true,death:true,core:true,objective:true,spike:true,timers:true};
 const OV_SECTIONS=[
   {t:"🧪 Seleção de campeões", d:"Janelinha ao lado do cliente do LoL enquanto vocês escolhem.", sel:true, items:[
     ["sel","Janelinha ao lado do LoL","Sua ciência com Importar e Ver build, as ciências do campeão que você escolher e os counters da rota."],
@@ -3959,15 +3959,14 @@ const OV_SECTIONS=[
   {t:"⏳ Tela de carregamento", d:"Enquanto a partida carrega.", items:[
     ["loading","Análise da partida","Os 10 jogadores em cima dos cards do LoL: elo, últimas partidas, KDA, duo e selos. Também a animação de entrada."]]},
   {t:"📊 Painéis da partida", d:"Ficam no canto; segure o título pra mover e use o – pra minimizar.", items:[
-    ["core","Item principal","O item grande que você está fechando e quanto ouro falta (pela build importada ou pelas partes que você tem)."],
-    ["death","Tela de morte","Enquanto você está morto: em quanto tempo renasce e o ouro que falta no item principal. Fica no canto, não no meio."],
+    ["core","Item principal","Só quando você já comprou alguma parte de um item grande: qual é e quanto ouro falta pra fechar."],
+    ["death","Tela de morte","Enquanto você está morto e montando um item: em quanto tempo renasce e o ouro que falta. Fica no canto, não no meio."],
     ["timers","Dragão, Arauto e Barão","Tempo pro próximo de cada um, sem abrir o placar."],
     ["metrics","Desempenho","Farm, ouro, visão e participação, comparando com a sua média."],
     ["items","Valor em itens","Diferença de ouro em itens por rota e do time."],
     ["skills","Ordem de habilidades","Qual habilidade evoluir quando sobra ponto."]]},
   {t:"🔔 Avisos rápidos", d:"Aparecem no alto da tela só quando importa e somem sozinhos.", items:[
     ["objective","Janela de objetivo","Inimigos mortos por bastante tempo: dá dragão, Barão, Arauto ou torre."],
-    ["numbers","Vocês em mais ou em menos","Ex.: \"Vocês estão 3v5 por 20s: não lute\"."],
     ["spike","Pico do inimigo da rota","O inimigo da sua rota chegou no 6 antes de você ou fechou um item grande."]]},
 ];
 async function renderOverlayMenu(){
@@ -4259,6 +4258,9 @@ $("#admSave").onclick=async()=>{
 /* ============ NOVIDADES ============ */
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
+  { id:"2026-12-27c", date:"27 de dezembro", items:[
+    ["🔧","<b>Item principal e tela de morte</b> só aparecem quando você já comprou alguma parte de um item grande. O aviso de vocês em mais ou em menos saiu."],
+  ]},
   { id:"2026-12-27b", date:"27 de dezembro", items:[
     ["🖥️","<b>Janela maior ao abrir</b>: o app já começa num tamanho que cabe o menu inteiro, e o menu fica mais compacto em telas mais baixas."],
   ]},
@@ -4267,7 +4269,7 @@ const NEWS = [
     ["🗡️","<b>Item principal</b>: mostra o item grande que você está fechando e quanto ouro falta."],
     ["💀","<b>Tela de morte</b>: enquanto você está morto, um painel no canto mostra em quanto tempo renasce e o que falta no item principal."],
     ["🐉","<b>Dragão, Arauto e Barão</b>: o tempo pro próximo de cada um no alto da tela."],
-    ["🔔","<b>Avisos</b>: inimigos mortos (dá objetivo), vocês em mais ou em menos e quando o inimigo da sua rota chega no 6 antes ou fecha um item grande."],
+    ["🔔","<b>Avisos</b>: inimigos mortos (dá objetivo) e quando o inimigo da sua rota chega no 6 antes ou fecha um item grande."],
   ]},
   { id:"2026-12-26c", date:"26 de dezembro", items:[
     ["🌐","<b>Sem ciência do campeão?</b> Na seleção, a janelinha sugere a build mais usada do op.gg pra ele na sua rota, com Importar e Ver."],
