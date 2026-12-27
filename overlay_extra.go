@@ -427,7 +427,7 @@ func calcTimers(d *ldAll) ovTimers {
 		return math.Max(0, at-t)
 	}
 	tm := ovTimers{Dragon: next(5*60, 5*60, lastDragon), Baron: next(20*60, 6*60, lastBaron), Herald: -1}
-	if !heraldDead && t < 24*60+45 {
+	if !heraldDead && t < 19*60+45 { // o Arauto sai do mapa antes de o Barão nascer
 		tm.Herald = next(16*60, 0, -1)
 	}
 	if t < 14*60 { // Barão ainda longe: não ocupa espaço

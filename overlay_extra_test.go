@@ -104,14 +104,19 @@ func TestTimersAlerts(t *testing.T) {
 	d.GameData.GameTime = 21 * 60
 	d.Events.Events = []ldEvent{{EventName: "DragonKill", EventTime: 18 * 60}}
 	tm := calcTimers(&d)
-	if tm.Dragon != 120 || tm.Baron != 0 || tm.Herald != 0 {
+	if tm.Dragon != 120 || tm.Baron != 0 || tm.Herald != -1 { // Barão vivo: o Arauto já saiu
 		t.Fatalf("%+v", tm)
 	}
+	d.GameData.GameTime = 17 * 60
+	if tm2 := calcTimers(&d); tm2.Herald != 0 || tm2.Baron != 180 {
+		t.Fatalf("antes do Barão: %+v", tm2)
+	}
+	d.GameData.GameTime = 21 * 60
 	d.AllPlayers = []ldPlayer{{RiotID: "Eu#BR1", Team: "ORDER"}, {Team: "ORDER"}, {Team: "ORDER"}, {Team: "ORDER"}, {Team: "ORDER"},
 		{Team: "CHAOS", IsDead: true, RespawnTimer: 30}, {Team: "CHAOS", IsDead: true, RespawnTimer: 25}, {Team: "CHAOS", IsDead: true, RespawnTimer: 5}, {Team: "CHAOS"}, {Team: "CHAOS"}}
 	cfg := ovConfig{Objective: true}
 	a := calcAlerts(&d, cfg, tm)
-	if len(a) != 1 || a[0].Text != "2 inimigos mortos por 25s: dá Barão ou Arauto" {
+	if len(a) != 1 || a[0].Text != "2 inimigos mortos por 25s: dá Barão" {
 		t.Fatalf("%+v", a)
 	}
 }
