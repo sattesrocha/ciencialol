@@ -385,6 +385,7 @@ type overlayApp struct {
 	scoutUser int    // painel da partida nesta partida: 0 automático, 1 aberto, 2 minimizado
 	prices    map[int]int
 	items     map[int]ovItemInfo
+	invAt     map[int]time.Time // quando cada item entrou no seu inventário nesta partida
 	spike     ovSpike
 	avg       ovAvg
 	avgDone   bool
@@ -688,6 +689,7 @@ var overlay = &overlayApp{wake: make(chan struct{}, 1)}
 func overlayInit(dir string) {
 	o := overlay
 	o.path = filepath.Join(dir, "overlay.json")
+	loadLastBuild(dir)
 	o.cfg = ovConfig{On: true, Loading: true, Metrics: true, Items: true, Skills: true, Sel: true, ImportOnLock: true, Remind: true,
 		Death: true, Core: true, Objective: true, Spike: true, Timers: true}
 	if b, err := os.ReadFile(o.path); err == nil {
@@ -718,6 +720,7 @@ func (o *overlayApp) reset() {
 	o.gameKey, o.scoutUser, o.avg, o.avgDone, o.skills, o.skillsOn = "", 0, ovAvg{}, false, nil, false
 	o.introDone, o.introGG, o.seenLive = false, false, false
 	o.spike = ovSpike{}
+	o.invAt = nil
 	o.mu.Unlock()
 }
 
@@ -879,7 +882,7 @@ func (o *overlayApp) step() time.Duration {
 		o.mu.Unlock()
 		var core *ovCore
 		if (cfg.Core || cfg.Death) && len(items) > 0 {
-			core = calcCore(d, items)
+			core = calcCore(d, items, o.trackInv(d))
 		}
 		if cfg.Core {
 			f.Core = core
@@ -941,6 +944,42 @@ func (o *overlayApp) step() time.Duration {
 		return 700 * time.Millisecond
 	}
 	return time.Second
+}
+
+// anota quando cada item apareceu no seu inventário (pra saber o que você comprou por último)
+func (o *overlayApp) trackInv(d *ldAll) map[int]time.Time {
+	me := d.me()
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	first := o.invAt == nil
+	if first {
+		o.invAt = map[int]time.Time{}
+	}
+	if me == nil {
+		return o.invAt
+	}
+	now := time.Now()
+	cur := map[int]bool{}
+	for _, it := range me.Items {
+		cur[it.ItemID] = true
+		if _, ok := o.invAt[it.ItemID]; !ok {
+			t := now
+			if first { // app aberto no meio da partida: o que já estava lá conta como antigo
+				t = time.Time{}
+			}
+			o.invAt[it.ItemID] = t
+		}
+	}
+	for id := range o.invAt {
+		if !cur[id] {
+			delete(o.invAt, id)
+		}
+	}
+	m := make(map[int]time.Time, len(o.invAt))
+	for k, v := range o.invAt {
+		m[k] = v
+	}
+	return m
 }
 
 // preços dos itens, médias do histórico e ordem de habilidades (uma vez por partida)

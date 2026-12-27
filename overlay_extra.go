@@ -11,12 +11,15 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
 	"image/jpeg"
 	"image/png"
 	"math"
+	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -76,6 +79,43 @@ func recordImportedBuild(b lcuBuild) {
 	lastBuild.Lock()
 	lastBuild.champKey, lastBuild.champ, lastBuild.items, lastBuild.at = b.ChampKey, b.Champ, ids, time.Now()
 	lastBuild.Unlock()
+	saveLastBuild()
+}
+
+// guarda a última build importada (vale mesmo fechando e abrindo o app antes da partida)
+var lastBuildPath string
+
+type lastBuildFile struct {
+	ChampKey int       `json:"champKey"`
+	Champ    string    `json:"champ"`
+	Items    []int     `json:"items"`
+	At       time.Time `json:"at"`
+}
+
+func saveLastBuild() {
+	if lastBuildPath == "" {
+		return
+	}
+	lastBuild.Lock()
+	f := lastBuildFile{lastBuild.champKey, lastBuild.champ, lastBuild.items, lastBuild.at}
+	lastBuild.Unlock()
+	if b, err := json.Marshal(f); err == nil {
+		_ = os.WriteFile(lastBuildPath, b, 0o644)
+	}
+}
+
+func loadLastBuild(dir string) {
+	lastBuildPath = filepath.Join(dir, "ultima-build.json")
+	b, err := os.ReadFile(lastBuildPath)
+	if err != nil {
+		return
+	}
+	var f lastBuildFile
+	if json.Unmarshal(b, &f) == nil && time.Since(f.At) < 4*time.Hour {
+		lastBuild.Lock()
+		lastBuild.champKey, lastBuild.champ, lastBuild.items, lastBuild.at = f.ChampKey, f.Champ, f.Items, f.At
+		lastBuild.Unlock()
+	}
 }
 
 func normName(s string) string {
@@ -107,14 +147,24 @@ func buildFor(me *ldPlayer) []int {
 	return append([]int(nil), lastBuild.items...)
 }
 
-// quanto do item já está pago com as partes que você tem no inventário
+// quanto do item já está pago com as partes que você tem no inventário, e quando a parte mais
+// nova dele entrou no inventário (o item que você está montando é o da última compra)
 func ownedValue(id int, items map[int]ovItemInfo, inv map[int]int) int {
+	v, _ := ownedValueAt(id, items, inv, nil)
+	return v
+}
+
+func ownedValueAt(id int, items map[int]ovItemInfo, inv map[int]int, at map[int]time.Time) (int, time.Time) {
 	v := 0
+	var last time.Time
 	var take func(x int)
 	take = func(x int) {
 		if inv[x] > 0 {
 			inv[x]--
 			v += items[x].Total
+			if t := at[x]; t.After(last) {
+				last = t
+			}
 			return
 		}
 		for _, f := range items[x].From {
@@ -124,12 +174,16 @@ func ownedValue(id int, items map[int]ovItemInfo, inv map[int]int) int {
 	for _, f := range items[id].From {
 		take(f)
 	}
-	return v
+	return v, last
 }
 
 // o item grande que você está montando: o próximo da build importada; sem build, o que você já
 // tem mais partes
-func calcCore(d *ldAll, items map[int]ovItemInfo) *ovCore {
+func calcCore(d *ldAll, items map[int]ovItemInfo, at ...map[int]time.Time) *ovCore {
+	var bought map[int]time.Time // quando cada item apareceu no seu inventário
+	if len(at) > 0 {
+		bought = at[0]
+	}
 	me := d.me()
 	if me == nil || len(items) == 0 {
 		return nil
@@ -161,17 +215,24 @@ func calcCore(d *ldAll, items map[int]ovItemInfo) *ovCore {
 		}
 	}
 	if pick == 0 {
-		type cand struct{ id, val int }
+		type cand struct {
+			id, val int
+			last    time.Time
+		}
 		var cs []cand
 		for id, it := range items {
 			if !it.Final || it.Boots || it.Total < 2000 || have[id] > 0 {
 				continue
 			}
-			if v := ownedValue(id, items, inv()); v > 0 {
-				cs = append(cs, cand{id, v})
+			if v, last := ownedValueAt(id, items, inv(), bought); v > 0 {
+				cs = append(cs, cand{id, v, last})
 			}
 		}
 		sort.Slice(cs, func(i, j int) bool {
+			// o item da peça comprada por último (ex.: comprou a parte da Manopla depois da Lágrima)
+			if !cs[i].last.Equal(cs[j].last) {
+				return cs[i].last.After(cs[j].last)
+			}
 			if cs[i].val != cs[j].val {
 				return cs[i].val > cs[j].val
 			}

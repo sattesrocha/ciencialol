@@ -50,6 +50,21 @@ func TestCoreItem(t *testing.T) {
 	lastBuild.Unlock()
 }
 
+func TestCoreLastBought(t *testing.T) {
+	items := testItems()
+	items[3070] = ovItemInfo{Name: "Lágrima", Total: 400}
+	items[3121] = ovItemInfo{Name: "Aproximação", Total: 2400, From: []int{3070, 1037}, Final: true}
+	var d ldAll
+	d.ActivePlayer.RiotID = "Eu#BR1"
+	d.AllPlayers = []ldPlayer{{RiotID: "Eu#BR1", ChampionName: "Ezreal", Items: []ldItem{{ItemID: 3070}, {ItemID: 1036}}}}
+	t0 := time.Now()
+	at := map[int]time.Time{3070: t0.Add(-10 * time.Minute), 1036: t0}
+	cr := calcCore(&d, items, at)
+	if cr == nil || (cr.ID != 3071 && cr.ID != 6692) {
+		t.Fatalf("devia ser o item da Espada (comprada por último): %+v", cr)
+	}
+}
+
 func TestTimersAlerts(t *testing.T) {
 	var d ldAll
 	d.ActivePlayer.RiotID = "Eu#BR1"
