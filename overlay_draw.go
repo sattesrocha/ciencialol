@@ -284,7 +284,7 @@ func renderOverlayHits(f ovFrame) (*image.RGBA, []ovHit, map[string]image.Rectan
 	}
 	if f.Core != nil && !f.Dead && f.shows("core") {
 		if f.Min["core"] {
-			c.tab(f, "core", -1, f.W-c.px(18), int(0.30*float64(f.H)), "Item principal")
+			c.tab(f, "core", -1, f.W-c.px(18), int(0.30*float64(f.H)), "Fechando item")
 		} else {
 			c.drawCore(f)
 		}

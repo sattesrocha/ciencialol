@@ -173,6 +173,29 @@ func ownedValue(id int, items map[int]ovItemInfo, inv map[int]int) int {
 	return v
 }
 
+// valor das partes que você tem e, delas, as compradas desde "cutoff"
+func ownedTrip(id int, items map[int]ovItemInfo, inv map[int]int, at map[int]time.Time, cutoff time.Time) (int, int) {
+	v, trip := 0, 0
+	var take func(x int)
+	take = func(x int) {
+		if inv[x] > 0 {
+			inv[x]--
+			v += items[x].Total
+			if !at[x].Before(cutoff) {
+				trip += items[x].Total
+			}
+			return
+		}
+		for _, f := range items[x].From {
+			take(f)
+		}
+	}
+	for _, f := range items[id].From {
+		take(f)
+	}
+	return v, trip
+}
+
 func ownedValueAt(id int, items map[int]ovItemInfo, inv map[int]int, at map[int]time.Time) (int, time.Time) {
 	v := 0
 	var last time.Time
@@ -256,7 +279,8 @@ func calcCore(d *ldAll, items map[int]ovItemInfo, at ...map[int]time.Time) *ovCo
 			inBuild[id] = i + 1
 		}
 	}
-	type cand struct{ id, val, order int }
+	type cand struct{ id, val, trip, order int }
+	cutoff := latestAt.Add(-90 * time.Second) // peças desta ida à loja
 	var cs []cand
 	for id, it := range items {
 		if have[id] > 0 || len(it.From) == 0 {
@@ -272,17 +296,23 @@ func calcCore(d *ldAll, items map[int]ovItemInfo, at ...map[int]time.Time) *ovCo
 		if known && !contains(id, latest) {
 			continue
 		}
-		v := ownedValue(id, items, inv())
+		v, trip := ownedTrip(id, items, inv(), bought, cutoff)
 		if v <= 0 {
 			continue
 		}
-		cs = append(cs, cand{id, v, inBuild[id]})
+		if !known {
+			trip = v
+		}
+		cs = append(cs, cand{id, v, trip, inBuild[id]})
 	}
 	if len(cs) == 0 {
 		return nil
 	}
 	sort.Slice(cs, func(i, j int) bool {
 		a, b := cs[i], cs[j]
+		if a.trip != b.trip { // usa mais do que você comprou agora (a Lágrima do começo não conta)
+			return a.trip > b.trip
+		}
 		if a.val != b.val { // usa mais do que você já tem
 			return a.val > b.val
 		}
@@ -297,6 +327,10 @@ func calcCore(d *ldAll, items map[int]ovItemInfo, at ...map[int]time.Time) *ovCo
 		}
 		return a.id < b.id
 	})
+	// dúvida de verdade (duas opções iguais e nenhuma na build): melhor não mostrar do que mostrar errado
+	if len(cs) > 1 && cs[0].trip == cs[1].trip && cs[0].val == cs[1].val && cs[0].order == 0 && cs[1].order == 0 {
+		return nil
+	}
 	pick, val := cs[0].id, cs[0].val
 	it := items[pick]
 	return &ovCore{ID: pick, Name: it.Name, Remain: max(0, it.Total-val), Gold: int(d.ActivePlayer.CurrentGold), Icon: it.Icon}
@@ -522,7 +556,7 @@ func (c *ovCanvas) drawCore(f ovFrame) {
 	x, y := c.place(f, "core", f.W-w-c.px(16), int(0.30*float64(f.H)), w, h)
 	c.panel(x, y, w, h, head)
 	c.hits = append(c.hits, ovHit{image.Rect(x, y, x+w, y+head), "drag:core"})
-	c.text(x+pad, y+c.px(17.5), "Item principal", 12, ovGold, true)
+	c.text(x+pad, y+c.px(17.5), "Fechando item", 12, ovGold, true)
 	bs := c.px(16)
 	c.button(x+w-pad-bs+c.px(4), y+(head-bs)/2, bs, "–", "min:core")
 	iy := y + head + pad

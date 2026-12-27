@@ -80,8 +80,15 @@ func TestCoreLastBought(t *testing.T) {
 	t0 := time.Now()
 	at := map[int]time.Time{3070: t0.Add(-10 * time.Minute), 1036: t0}
 	cr := calcCore(&d, items, at)
-	if cr == nil || cr.ID != 6692 {
-		t.Fatalf("devia ser o item da Espada (comprada por último): %+v", cr)
+	// a Espada serve igual pro Cutelo e pro Eclipse: não chuta
+	if cr != nil {
+		t.Fatalf("não devia chutar: %+v", cr)
+	}
+	// a Lágrima (antiga) não puxa a Aproximação
+	d.AllPlayers[0].Items = append(d.AllPlayers[0].Items, ldItem{ItemID: 1037})
+	at[1037] = t0.Add(time.Second)
+	if cr = calcCore(&d, items, at); cr != nil && cr.ID == 3121 {
+		t.Fatalf("a Lágrima antiga puxou a Aproximação: %+v", cr)
 	}
 }
 
