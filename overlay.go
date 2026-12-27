@@ -382,38 +382,38 @@ type overlayApp struct {
 	path string
 	cfg  ovConfig
 
-	gameKey   string // muda a cada partida
-	scoutUser int    // painel da partida nesta partida: 0 automático, 1 aberto, 2 minimizado
-	prices    map[int]int
-	items     map[int]ovItemInfo
-	invAt     map[int]time.Time // quando cada item entrou no seu inventário nesta partida
-	lastCore  string
-	choiceKey string    // pergunta "qual item?" que está aparecendo
-	choiceAt  time.Time // desde quando
-	spike     ovSpike
-	avg       ovAvg
-	avgDone   bool
-	skills    []string
-	skillsOn  bool
-	lastSig   string
-	lastFast  string
-	lastAt    time.Time
-	shown     bool
-	lastNote  string
-	hits      []ovHit
-	panels    map[string]image.Rectangle
-	lastFrame ovFrame
-	lastGW    ovGameWin
-	drag      *ovDrag
-	livePos   map[string]image.Point
-	dragAt    time.Time
-	paintMu   sync.Mutex
-	wake      chan struct{}
-	introDone bool        // já tocou a animação de entrada nesta partida
-	introGG   bool        // já tocou a do começo da partida ("bom jogo")
-	seenLive  bool        // a partida já começou (o jogo respondeu com o tempo andando)
-	introBusy bool        // tocando agora
-	isNatal   func() bool // tema de Natal ligado (neve na animação)
+	gameKey    string // muda a cada partida
+	scoutUser  int    // painel da partida nesta partida: 0 automático, 1 aberto, 2 minimizado
+	prices     map[int]int
+	items      map[int]ovItemInfo
+	invAt      map[int]time.Time // quando cada item entrou no seu inventário nesta partida
+	lastCore   string
+	choiceAt   time.Time // última compra vista pelo painel "Fechando item"
+	choiceSeen time.Time // quando essa compra foi vista
+	spike      ovSpike
+	avg        ovAvg
+	avgDone    bool
+	skills     []string
+	skillsOn   bool
+	lastSig    string
+	lastFast   string
+	lastAt     time.Time
+	shown      bool
+	lastNote   string
+	hits       []ovHit
+	panels     map[string]image.Rectangle
+	lastFrame  ovFrame
+	lastGW     ovGameWin
+	drag       *ovDrag
+	livePos    map[string]image.Point
+	dragAt     time.Time
+	paintMu    sync.Mutex
+	wake       chan struct{}
+	introDone  bool        // já tocou a animação de entrada nesta partida
+	introGG    bool        // já tocou a do começo da partida ("bom jogo")
+	seenLive   bool        // a partida já começou (o jogo respondeu com o tempo andando)
+	introBusy  bool        // tocando agora
+	isNatal    func() bool // tema de Natal ligado (neve na animação)
 }
 
 // animação de entrada: escurece a tela, toca ~3,4 s e libera o overlay
@@ -905,27 +905,25 @@ func (o *overlayApp) step() time.Duration {
 		items := o.items
 		o.mu.Unlock()
 		var core *ovCore
+		hideCore := false
 		if (cfg.Core || cfg.Death) && len(items) > 0 {
 			inv := o.trackInv(d)
 			core = calcCore(d, items, inv)
-			// pergunta "qual item?" sem resposta: some depois de 20 s e só volta na próxima compra
-			if core != nil && core.ID == 0 {
+			// sem escolher o item: o painel do canto some 20 s depois da compra e volta na próxima
+			if core != nil && !core.Pinned {
 				var last time.Time
 				for _, t := range inv {
 					if t.After(last) {
 						last = t
 					}
 				}
-				key := fmt.Sprint(last.UnixNano(), core.Options)
-				if key != o.choiceKey {
-					o.choiceKey, o.choiceAt = key, time.Now()
+				if !last.Equal(o.choiceAt) {
+					o.choiceAt, o.choiceSeen = last, time.Now()
 				}
-				if time.Since(o.choiceAt) > 20*time.Second {
-					core = nil
-				}
+				hideCore = time.Since(o.choiceSeen) > 20*time.Second
 			}
 		}
-		if cfg.Core {
+		if cfg.Core && !hideCore {
 			f.Core = core
 		}
 		if k := coreKey(core); k != o.lastCore {
