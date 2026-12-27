@@ -9,9 +9,9 @@ type ovGameWin struct {
 	Front      bool
 }
 
-func ovGameWindow() (ovGameWin, bool)                    { return ovGameWin{}, false }
-func ovShow(gw ovGameWin, img *image.RGBA, hits []ovHit) {}
-func ovHide()                                            {}
+func ovGameWindow() (ovGameWin, bool)                                                    { return ovGameWin{}, false }
+func ovShow(gw ovGameWin, img *image.RGBA, panels map[string]image.Rectangle, full bool) {}
+func ovHide()                                                                            {}
 
 func ovDragShow(x, y int, img *image.RGBA) {}
 func ovDragMove(x, y int)                  {}

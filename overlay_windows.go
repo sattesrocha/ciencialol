@@ -6,6 +6,7 @@ package main
 // Usa UpdateLayeredWindow com a imagem já desenhada (transparência por pixel).
 
 import (
+	"hash/fnv"
 	"image"
 	"runtime"
 	"sync"
@@ -224,14 +225,102 @@ func ovRun(f func()) {
 	}
 }
 
-func ovShow(gw ovGameWin, img *image.RGBA, hits []ovHit) {
+// Mostra o overlay. Na partida, cada painel vai numa janelinha só dele, do tamanho do painel, e só
+// é redesenhada quando muda (a tela cheia transparente pesava: o Windows recompunha a tela inteira).
+// Na tela de carregamento (full) continua uma imagem só, do tamanho do jogo.
+func ovShow(gw ovGameWin, img *image.RGBA, panels map[string]image.Rectangle, full bool) {
 	if !ovStart() {
 		return
 	}
 	ovMouseMu.Lock()
 	ovMouseGW, ovMouseOn = gw, true // o mouse continua sendo lido (botões e arraste)
 	ovMouseMu.Unlock()
-	ovRun(func() { ovPaint(ovHwnd, gw, img) })
+	if full {
+		ovRun(func() {
+			ovPiecesHide("")
+			ovPaint(ovHwnd, gw, img)
+		})
+		return
+	}
+	type job struct {
+		name string
+		x, y int
+		img  *image.RGBA
+		sum  uint64
+	}
+	var jobs []job
+	keep := map[string]bool{}
+	for name, r := range panels {
+		r = r.Intersect(img.Bounds())
+		if r.Empty() {
+			continue
+		}
+		keep[name] = true
+		small := image.NewRGBA(image.Rect(0, 0, r.Dx(), r.Dy()))
+		for yy := 0; yy < r.Dy(); yy++ {
+			o := img.PixOffset(r.Min.X, r.Min.Y+yy)
+			copy(small.Pix[yy*small.Stride:yy*small.Stride+r.Dx()*4], img.Pix[o:o+r.Dx()*4])
+		}
+		h := fnv.New64a()
+		h.Write(small.Pix)
+		jobs = append(jobs, job{name, gw.X + r.Min.X, gw.Y + r.Min.Y, small, h.Sum64()})
+	}
+	ovRun(func() {
+		pOvShowWindow.Call(ovHwnd, 0) // a janela de tela cheia só fica pro carregamento
+		for _, j := range jobs {
+			p := ovPieceFor(j.name)
+			if p == nil {
+				continue
+			}
+			if p.shown && p.sum == j.sum && p.x == j.x && p.y == j.y {
+				continue // nada mudou nesse painel
+			}
+			ovPaint(p.hwnd, ovGameWin{X: j.x, Y: j.y}, j.img)
+			p.shown, p.sum, p.x, p.y = true, j.sum, j.x, j.y
+		}
+		for name, p := range ovPieces {
+			if !keep[name] && p.shown {
+				pOvShowWindow.Call(p.hwnd, 0)
+				p.shown = false
+			}
+		}
+	})
+}
+
+type ovPiece struct {
+	hwnd  uintptr
+	shown bool
+	sum   uint64
+	x, y  int
+}
+
+var ovPieces = map[string]*ovPiece{} // só na thread das janelas
+
+// janelinha do painel (criada na primeira vez)
+func ovPieceFor(name string) *ovPiece {
+	if p := ovPieces[name]; p != nil {
+		return p
+	}
+	inst, _, _ := pOvGetModuleHandleW.Call(0)
+	const ex = 0x00080000 | 0x00000020 | 0x00000008 | 0x00000080 | 0x08000000 // layered, transparent, topmost, toolwindow, noactivate
+	h, _, _ := pOvCreateWindowExW.Call(ex, uintptr(unsafe.Pointer(ovUTF16("CienciaLoLOverlay"))),
+		uintptr(unsafe.Pointer(ovUTF16("Ciência LOL "+name))), 0x80000000, 0, 0, 1, 1, 0, 0, inst, 0)
+	if h == 0 {
+		return nil
+	}
+	p := &ovPiece{hwnd: h}
+	ovPieces[name] = p
+	return p
+}
+
+// esconde as janelinhas dos painéis (menos "except")
+func ovPiecesHide(except string) {
+	for name, p := range ovPieces {
+		if name != except && p.shown {
+			pOvShowWindow.Call(p.hwnd, 0)
+			p.shown = false
+		}
+	}
 }
 
 func ovDragShow(x, y int, img *image.RGBA) {
@@ -300,6 +389,7 @@ func ovHide() {
 		if ovDragHwnd != 0 {
 			pOvShowWindow.Call(ovDragHwnd, 0)
 		}
+		ovPiecesHide("")
 	})
 }
 

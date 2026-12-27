@@ -578,16 +578,13 @@ func (o *overlayApp) dragMove(x, y int) {
 		}
 		rest := f
 		rest.Hide = d.name
-		rimg, _, _ := renderOverlayHits(rest)
+		rimg, _, rpanels := renderOverlayHits(rest)
 		o.mu.Lock()
 		d.size = r.Size()
 		o.mu.Unlock()
 		ovDragShow(gw.X+np.X, gw.Y+np.Y, small)
 		if rimg != nil {
-			o.mu.Lock()
-			hits := o.hits
-			o.mu.Unlock()
-			ovShow(gw, rimg, hits)
+			ovShow(gw, rimg, rpanels, rest.Loading)
 		}
 		o.paintMu.Unlock()
 		return
@@ -686,7 +683,7 @@ func (o *overlayApp) redrawNow() {
 	o.mu.Lock()
 	o.hits, o.panels, o.lastFrame = hits, panels, f
 	o.mu.Unlock()
-	ovShow(gw, img, hits)
+	ovShow(gw, img, panels, f.Loading)
 }
 
 // anota no registro só quando o estado muda (pra não encher o arquivo)
@@ -942,8 +939,8 @@ func (o *overlayApp) step() time.Duration {
 	o.note("%s, jogo %dx%d em %d,%d, desenhando", mode, gw.W, gw.H, gw.X, gw.Y)
 	pos := fmt.Sprintf("@%d,%d", gw.X, gw.Y)
 	sig, fast := f.sig()+pos, fmt.Sprintf("%dx%d%s|%s%d|%v|%v%v|%v", f.W, f.H, pos, f.Skill, f.Level, len(f.Players), f.MinMetrics, f.MinItems, f.Pos)
-	// métricas mudam todo segundo: redesenha no máximo a cada 4 s, a não ser que a habilidade mude
-	due := loading || fast != o.lastFast || time.Since(o.lastAt) >= 4*time.Second
+	// cada painel tem a própria janelinha e só ela é redesenhada quando muda: dá pra atualizar todo segundo
+	due := loading || fast != o.lastFast || time.Since(o.lastAt) >= time.Second
 	o.mu.Lock()
 	dragging := o.drag != nil && o.drag.moved
 	stale := o.drag != nil && time.Since(o.drag.at) > 20*time.Second
@@ -959,7 +956,7 @@ func (o *overlayApp) step() time.Duration {
 			o.mu.Lock()
 			o.hits, o.panels, o.lastFrame, o.lastGW = hits, panels, f, gw
 			o.mu.Unlock()
-			ovShow(gw, img, hits)
+			ovShow(gw, img, panels, f.Loading)
 			o.shown, o.lastSig, o.lastFast, o.lastAt = true, sig, fast, time.Now()
 		}
 		o.paintMu.Unlock()
