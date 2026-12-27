@@ -721,6 +721,7 @@ func (o *overlayApp) reset() {
 	o.introDone, o.introGG, o.seenLive = false, false, false
 	o.spike = ovSpike{}
 	o.invAt = nil
+	setGameSet(nil)
 	o.mu.Unlock()
 }
 
@@ -1051,6 +1052,10 @@ func (o *overlayApp) ensureGameData(d *ldAll) {
 						if strings.EqualFold(ch.Alias, champKeyOf(me)) || ch.Name == me.ChampionName {
 							champ = ch.ID
 						}
+					}
+					if ids := ciencialolSetItems(c, champ); len(ids) > 0 {
+						setGameSet(ids)
+						diag("overlay: build do arsenal do Ciência LOL: %d itens", len(ids))
 					}
 					a := historyAvg(games, champ, d.GameData.GameMode)
 					o.mu.Lock()

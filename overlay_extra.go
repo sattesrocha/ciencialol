@@ -53,6 +53,24 @@ type ovTimers struct {
 	Dragon, Herald, Baron float64 // segundos até nascer; 0 = vivo; -1 = não aparece
 }
 
+// conjunto do arsenal desta partida (lido do LoL no começo da partida)
+var curSet struct {
+	sync.Mutex
+	items []int
+}
+
+func gameSet() []int {
+	curSet.Lock()
+	defer curSet.Unlock()
+	return append([]int(nil), curSet.items...)
+}
+
+func setGameSet(ids []int) {
+	curSet.Lock()
+	curSet.items = ids
+	curSet.Unlock()
+}
+
 // última build importada (pra saber qual item grande vem a seguir)
 var lastBuild struct {
 	sync.Mutex
@@ -204,7 +222,15 @@ func calcCore(d *ldAll, items map[int]ovItemInfo, at ...map[int]time.Time) *ovCo
 		return m
 	}
 	pick, val := 0, 0
-	for _, id := range buildFor(me) {
+	build := gameSet()
+	if len(build) == 0 {
+		build = buildFor(me)
+	}
+	inBuild := map[int]bool{}
+	for _, id := range build {
+		inBuild[id] = true
+	}
+	for _, id := range build {
 		it, ok := items[id]
 		if !ok || !it.Final || have[id] > 0 || (it.Boots && hasBoots) || it.Total < 1500 {
 			continue
@@ -232,6 +258,9 @@ func calcCore(d *ldAll, items map[int]ovItemInfo, at ...map[int]time.Time) *ovCo
 			// o item da peça comprada por último (ex.: comprou a parte da Manopla depois da Lágrima)
 			if !cs[i].last.Equal(cs[j].last) {
 				return cs[i].last.After(cs[j].last)
+			}
+			if inBuild[cs[i].id] != inBuild[cs[j].id] {
+				return inBuild[cs[i].id]
 			}
 			if cs[i].val != cs[j].val {
 				return cs[i].val > cs[j].val
@@ -584,4 +613,46 @@ func (c *ovCanvas) drawAlerts(f ovFrame) {
 		c.text(x+pad+c.px(4), yy+lh/2+c.px(5), a.Text, 13, ovTitle, true)
 		yy += lh + c.px(4)
 	}
+}
+
+// conjunto de itens que o Ciência LOL pôs no LoL pra este campeão (o que aparece no arsenal):
+// é a build que você está seguindo, mesmo que o app tenha sido reaberto
+func ciencialolSetItems(c *lcuConn, champID int) []int {
+	var me struct {
+		SummonerID int64 `json:"summonerId"`
+	}
+	if _, err := c.do("GET", "/lol-summoner/v1/current-summoner", nil, &me); err != nil || me.SummonerID == 0 {
+		return nil
+	}
+	var all struct {
+		ItemSets []struct {
+			UID    string `json:"uid"`
+			Blocks []struct {
+				Type  string `json:"type"`
+				Items []struct {
+					ID string `json:"id"`
+				} `json:"items"`
+			} `json:"blocks"`
+		} `json:"itemSets"`
+	}
+	if _, err := c.do("GET", "/lol-item-sets/v1/item-sets/"+strconv.FormatInt(me.SummonerID, 10)+"/sets", nil, &all); err != nil {
+		return nil
+	}
+	uid := "ciencialol-" + strconv.Itoa(champID)
+	var ids []int
+	seen := map[int]bool{}
+	for _, set := range all.ItemSets {
+		if set.UID != uid {
+			continue
+		}
+		for _, bl := range set.Blocks {
+			for _, it := range bl.Items {
+				if id, err := strconv.Atoi(it.ID); err == nil && id > 0 && !seen[id] {
+					seen[id] = true
+					ids = append(ids, id)
+				}
+			}
+		}
+	}
+	return ids
 }
