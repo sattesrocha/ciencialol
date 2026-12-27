@@ -35,7 +35,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold)}
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#1d2f4b;border-radius:10px;border:2px solid var(--bg)}
 .app{display:grid;grid-template-columns:230px 1fr;height:100vh}
 /* sidebar */
-.side{border-right:1px solid var(--line);background:linear-gradient(180deg,#0a1322,#070d1a);display:flex;flex-direction:column;padding:22px 16px}
+.side{border-right:1px solid var(--line);background:linear-gradient(180deg,#0a1322,#070d1a);display:flex;flex-direction:column;padding:22px 16px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
+/* tela mais baixa: menu mais compacto pra caber tudo (sem cortar o rodapé) */
+@media (max-height:920px){.side{padding:16px 14px}.side .logo{margin-bottom:16px}.nav button{padding:9px 14px;margin-bottom:2px}}
+@media (max-height:780px){.nav button{padding:7px 12px}.side .foot{display:none}}
 .logo{display:flex;gap:12px;align-items:center;margin-bottom:28px}
 .logo .flask{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,var(--gold3),var(--gold));box-shadow:0 0 24px rgba(200,170,110,.35)}
 .logo h1{font-family:Cinzel,Georgia,serif;font-size:19px;letter-spacing:1.5px;margin:0;color:var(--gold2);line-height:1.2}
@@ -4256,6 +4259,9 @@ $("#admSave").onclick=async()=>{
 /* ============ NOVIDADES ============ */
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
+  { id:"2026-12-27b", date:"27 de dezembro", items:[
+    ["🖥️","<b>Janela maior ao abrir</b>: o app já começa num tamanho que cabe o menu inteiro, e o menu fica mais compacto em telas mais baixas."],
+  ]},
   { id:"2026-12-27a", date:"27 de dezembro", items:[
     ["🎮","<b>Aba Overlay</b>: tudo o que aparece na seleção e na partida fica numa aba só, separado por seção, pra ligar e desligar cada parte."],
     ["🗡️","<b>Item principal</b>: mostra o item grande que você está fechando e quanto ouro falta."],

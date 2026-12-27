@@ -67,6 +67,7 @@ func focusWindow(h uintptr) {
 
 func init() {
 	extraBinds = append(extraBinds, func(w webview2.WebView) {
+		startSize(uintptr(w.Window()))
 		// janelinha da seleção → "Abrir o sorteio no app"
 		champsel.uiToast = func(msg string) {
 			b, _ := json.Marshal(msg)
@@ -176,4 +177,43 @@ func wallFile(name string) (string, error) {
 	}
 	p := filepath.Join(dir, filepath.Base(name))
 	return p, os.WriteFile(p, b, 0o644)
+}
+
+var (
+	procGetDpiForWindow = u32dll.NewProc("GetDpiForWindow")
+	procMonFromWin      = u32dll.NewProc("MonitorFromWindow")
+	procGetMonInfo      = u32dll.NewProc("GetMonitorInfoW")
+)
+
+// tamanho inicial: maior que o mínimo pra caber o menu inteiro, sem passar da área livre da tela
+func startSize(h uintptr) {
+	if h == 0 {
+		return
+	}
+	dpi := 96
+	if r, _, _ := procGetDpiForWindow.Call(h); r > 0 {
+		dpi = int(r)
+	}
+	type rect struct{ L, T, R, B int32 }
+	var mi struct {
+		Size          uint32
+		Monitor, Work rect
+		Flags         uint32
+	}
+	mi.Size = uint32(unsafe.Sizeof(mi))
+	mon, _, _ := procMonFromWin.Call(h, 2)
+	if mon == 0 {
+		return
+	}
+	if r, _, _ := procGetMonInfo.Call(mon, uintptr(unsafe.Pointer(&mi))); r == 0 {
+		return
+	}
+	wa := mi.Work
+	ww, wh := int(wa.R-wa.L), int(wa.B-wa.T)
+	w := min(1440*dpi/96, ww-24*dpi/96)
+	ht := min(980*dpi/96, wh-16*dpi/96)
+	w, ht = max(w, 1100*dpi/96), max(ht, 700*dpi/96)
+	x := int(wa.L) + (ww-w)/2
+	y := int(wa.T) + max(0, (wh-ht)/2)
+	procSetWinPos.Call(h, 0, uintptr(x), uintptr(y), uintptr(w), uintptr(ht), 0x0004|0x0010) // NOZORDER|NOACTIVATE
 }
