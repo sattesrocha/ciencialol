@@ -642,6 +642,9 @@ func (c *ovCanvas) drawCore(f ovFrame) {
 	c.text(tx, iy+c.px(33), line, 11.5, col, true)
 	if cr.Pinned { // trocar: solta o item escolhido
 		c.button(x+w-pad-bs+c.px(4), iy+c.px(3), bs, "×", "unpin:core")
+	} else if cr.ID > 0 { // clicar no item fixa ele (não some mais até fechar ou vender as peças)
+		c.hits = append(c.hits, ovHit{image.Rect(x, y+head, x+w, y+h), "pin:" + strconv.Itoa(cr.ID)})
+		c.button(x+w-pad-bs+c.px(4), iy+c.px(3), bs, "+", "pin:"+strconv.Itoa(cr.ID))
 	}
 }
 
