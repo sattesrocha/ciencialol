@@ -4002,8 +4002,7 @@ const OV_SECTIONS=[
     ["metrics","Desempenho","Farm, ouro, visão e participação, comparando com a sua média."],
     ["items","Valor em itens","Diferença de ouro em itens por rota e do time."],
     ["skills","Ordem de habilidades","Qual habilidade evoluir quando sobra ponto."]]},
-  {t:"🔔 Avisos rápidos", d:"Aparecem no alto da tela só quando importa e somem sozinhos.", items:[
-    ["objective","Janela de objetivo","Inimigos mortos por bastante tempo: dá dragão, Barão, Arauto ou torre."],
+  {t:"🔔 Avisos rápidos", d:"Aparecem só quando importa e somem sozinhos.", items:[
     ["spike","Pico do inimigo da rota","O inimigo da sua rota chegou no 6 antes de você ou fechou um item grande. Aparece por 15 s ao lado, embaixo do Fechando item."]]},
 ];
 async function renderOverlayMenu(){
@@ -4301,6 +4300,9 @@ $("#admSave").onclick=async()=>{
 /* ============ NOVIDADES ============ */
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
+  { id:"2026-12-28c", date:"28 de dezembro", items:[
+    ["🧹","Saíram os avisos de \"inimigos mortos: dá Barão / dá torre\" no alto da tela."],
+  ]},
   { id:"2026-12-28b", date:"28 de dezembro", items:[
     ["⏱️","<b>Buff do Barão e do Ancião</b>: um card do lado direito (roxo pro Barão, verde-água pro Ancião) mostra quanto tempo o buff ainda dura e se é do seu time ou do inimigo. Com a alma pega, o dragão vira Ancião (6:00)."],
   ]},

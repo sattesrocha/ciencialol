@@ -484,57 +484,6 @@ func fmtClock(s float64) string {
 	return fmt.Sprintf("%d:%02d", n/60, n%60)
 }
 
-// avisos que valem enquanto a situação durar (objetivo, números)
-func calcAlerts(d *ldAll, cfg ovConfig, tm ovTimers) []ovAlert {
-	team := d.myTeam()
-	if team == "" || d.GameData.GameTime < 3*60 {
-		return nil
-	}
-	var deadUs, deadThem []float64
-	for _, p := range d.AllPlayers {
-		if !p.IsDead {
-			continue
-		}
-		if p.Team == team {
-			deadUs = append(deadUs, p.RespawnTimer)
-		} else {
-			deadThem = append(deadThem, p.RespawnTimer)
-		}
-	}
-	var out []ovAlert
-	if cfg.Objective {
-		long := 0
-		minT := 999.0
-		for _, r := range deadThem {
-			if r >= 12 {
-				long++
-				minT = math.Min(minT, r)
-			}
-		}
-		if long >= 2 && len(deadUs) < len(deadThem) {
-			var obj []string
-			if tm.Baron == 0 {
-				obj = append(obj, "Barão")
-			}
-			if tm.Dragon == 0 {
-				obj = append(obj, "dragão")
-			}
-			if tm.Herald == 0 {
-				obj = append(obj, "Arauto")
-			}
-			if tm.Grubs == 0 {
-				obj = append(obj, "Acuaminas")
-			}
-			what := "torre"
-			if len(obj) > 0 {
-				what = strings.Join(obj, " ou ")
-			}
-			out = append(out, ovAlert{fmt.Sprintf("%d inimigos mortos por %ds: dá %s", long, int(minT), what), "good"})
-		}
-	}
-	return out
-}
-
 // pico do inimigo da rota: nível 6 antes de você, item grande fechado (aviso de 8 s, uma vez cada)
 type ovSpike struct {
 	seen   map[string]bool

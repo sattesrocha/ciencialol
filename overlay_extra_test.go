@@ -116,14 +116,7 @@ func TestTimersAlerts(t *testing.T) {
 			t.Fatalf("aos %v: %+v", c.at, x)
 		}
 	}
-	d.GameData.GameTime = 21 * 60
-	d.AllPlayers = []ldPlayer{{RiotID: "Eu#BR1", Team: "ORDER"}, {Team: "ORDER"}, {Team: "ORDER"}, {Team: "ORDER"}, {Team: "ORDER"},
-		{Team: "CHAOS", IsDead: true, RespawnTimer: 30}, {Team: "CHAOS", IsDead: true, RespawnTimer: 25}, {Team: "CHAOS", IsDead: true, RespawnTimer: 5}, {Team: "CHAOS"}, {Team: "CHAOS"}}
-	cfg := ovConfig{Objective: true}
-	a := calcAlerts(&d, cfg, tm)
-	if len(a) != 1 || a[0].Text != "2 inimigos mortos por 25s: dá Barão" {
-		t.Fatalf("%+v", a)
-	}
+
 }
 
 func TestSpike(t *testing.T) {

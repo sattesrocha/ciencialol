@@ -941,7 +941,6 @@ func (o *overlayApp) step() time.Duration {
 		if cfg.Timers {
 			f.Timers = &tm
 		}
-		f.Alerts = calcAlerts(d, cfg, tm)
 		if cfg.Spike && len(items) > 0 {
 			o.mu.Lock()
 			f.Foe = o.spike.step(d, items)
