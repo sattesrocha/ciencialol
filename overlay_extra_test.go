@@ -184,3 +184,41 @@ func TestRenderExtras(t *testing.T) {
 		t.Fatal("min")
 	}
 }
+
+func TestBuffTimers(t *testing.T) {
+	var d ldAll
+	d.ActivePlayer.RiotID = "Eu#BR1"
+	d.AllPlayers = []ldPlayer{{RiotID: "Eu#BR1", RiotGameName: "Eu", Team: "ORDER"}, {RiotID: "Ze#BR1", RiotGameName: "Ze", Team: "CHAOS"}}
+	ev := []ldEvent{}
+	for i := 0; i < 4; i++ { // inimigo pega a alma
+		ev = append(ev, ldEvent{EventName: "DragonKill", EventTime: float64(5+i*6) * 60, KillerName: "Ze", DragonType: "Fire"})
+	}
+	ev = append(ev, ldEvent{EventName: "BaronKill", EventTime: 30 * 60, KillerName: "Eu"})
+	d.Events.Events = ev
+	d.GameData.GameTime = 31 * 60
+	tm := calcTimers(&d)
+	if !tm.Elder || tm.Dragon != 6*60-(31*60-23*60) && tm.Dragon != 0 || tm.BaronBuff != 120 || !tm.BaronUs || tm.ElderBuff != 0 {
+		t.Fatalf("%+v", tm)
+	}
+	d.Events.Events = append(d.Events.Events, ldEvent{EventName: "DragonKill", EventTime: 31 * 60, KillerName: "Ze", DragonType: "Elder"})
+	d.GameData.GameTime = 32 * 60
+	tm = calcTimers(&d)
+	if tm.ElderBuff != 90 || tm.ElderUs || tm.Dragon != 5*60 || tm.BaronBuff != 60 {
+		t.Fatalf("%+v", tm)
+	}
+	d.GameData.GameTime = 34 * 60
+	if tm = calcTimers(&d); tm.ElderBuff != 0 || tm.BaronBuff != 0 {
+		t.Fatalf("%+v", tm)
+	}
+	// desenho com os dois buffs
+	d.GameData.GameTime = 32 * 60
+	tm = calcTimers(&d)
+	img, _, panels := renderOverlayHits(ovFrame{W: 1920, H: 1080, Timers: &tm})
+	r, ok := panels["timers"]
+	if !ok {
+		t.Fatal("sem timers")
+	}
+	f, _ := os.Create("/tmp/timers.png")
+	png.Encode(f, img.SubImage(r))
+	f.Close()
+}

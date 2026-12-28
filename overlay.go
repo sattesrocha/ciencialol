@@ -66,6 +66,7 @@ type ldPlayer struct {
 	RawChampionName string   `json:"rawChampionName"`
 	RiotID          string   `json:"riotId"`
 	SummonerName    string   `json:"summonerName"`
+	RiotGameName    string   `json:"riotIdGameName"`
 	Team            string   `json:"team"` // ORDER (azul) ou CHAOS (vermelho)
 	Position        string   `json:"position"`
 	Level           int      `json:"level"`
@@ -1194,7 +1195,8 @@ func (f ovFrame) sig() string {
 		fmt.Fprintf(&b, "/%d/%d", f.DeathCore.ID, (f.DeathCore.Remain-f.DeathCore.Gold)/25)
 	}
 	if t := f.Timers; t != nil {
-		fmt.Fprintf(&b, "|tm%d/%d/%d/%d", int(math.Ceil(t.Dragon)), int(math.Ceil(t.Grubs)), int(math.Ceil(t.Herald)), int(math.Ceil(t.Baron)))
+		fmt.Fprintf(&b, "|tm%d/%d/%d/%d/%v", int(math.Ceil(t.Dragon)), int(math.Ceil(t.Grubs)), int(math.Ceil(t.Herald)), int(math.Ceil(t.Baron)), t.Elder)
+		fmt.Fprintf(&b, "/b%d%v/e%d%v", int(math.Ceil(t.BaronBuff)), t.BaronUs, int(math.Ceil(t.ElderBuff)), t.ElderUs)
 	}
 	for _, a := range f.Alerts {
 		b.WriteString("|a" + a.Text)

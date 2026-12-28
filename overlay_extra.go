@@ -78,6 +78,23 @@ type ovAlert struct {
 
 type ovTimers struct {
 	Dragon, Grubs, Herald, Baron float64 // segundos até nascer; 0 = vivo; -1 = não aparece
+	Elder                        bool    // o próximo dragão é o Ancião (alguém já tem a alma)
+	BaronBuff, ElderBuff         float64 // segundos que ainda faltam do buff do Barão / do Ancião; 0 = ninguém tem
+	BaronUs, ElderUs             bool    // o buff é do seu time
+}
+
+// time de quem matou (nome do evento → jogador)
+func (d *ldAll) teamOf(name string) string {
+	if name == "" {
+		return ""
+	}
+	for _, p := range d.AllPlayers {
+		id, _, _ := strings.Cut(p.RiotID, "#")
+		if name == p.RiotGameName || name == id || name == p.RiotID || name == p.SummonerName || name == p.ChampionName {
+			return p.Team
+		}
+	}
+	return ""
 }
 
 // conjunto do arsenal desta partida (lido do LoL no começo da partida)
@@ -409,12 +426,21 @@ func (d *ldAll) myTeam() string {
 func calcTimers(d *ldAll) ovTimers {
 	t := d.GameData.GameTime
 	lastDragon, lastBaron, heraldDead, grubs := -1.0, -1.0, false, 0
+	lastElder, baronTeam, elderTeam := -1.0, "", ""
+	drakes := map[string]int{} // dragões elementais por time (4 = alma: depois só nasce o Ancião)
+	soul := false
 	for _, e := range d.Events.Events {
 		switch e.EventName {
 		case "DragonKill":
 			lastDragon = e.EventTime
+			if strings.EqualFold(e.DragonType, "Elder") {
+				lastElder, elderTeam = e.EventTime, d.teamOf(e.KillerName)
+			} else if tm := d.teamOf(e.KillerName); tm != "" {
+				drakes[tm]++
+				soul = soul || drakes[tm] >= 4
+			}
 		case "BaronKill":
-			lastBaron = e.EventTime
+			lastBaron, baronTeam = e.EventTime, d.teamOf(e.KillerName)
 		case "HeraldKill":
 			heraldDead = true
 		case "HordeKill": // cada Acuamina
@@ -430,7 +456,18 @@ func calcTimers(d *ldAll) ovTimers {
 	}
 	// No covil do Barão, um de cada vez: Acuaminas (8:00 até 14:45, uma vez só), Arauto (15:00 até
 	// 19:45) e Barão (20:00, volta 6 min depois). A barrinha mostra só o que vem a seguir ali.
-	tm := ovTimers{Dragon: next(5*60, 5*60, lastDragon), Grubs: -1, Herald: -1, Baron: -1}
+	tm := ovTimers{Dragon: next(5*60, 5*60, lastDragon), Grubs: -1, Herald: -1, Baron: -1, Elder: soul}
+	if soul { // com a alma, o Ancião nasce 6 min depois do último dragão
+		tm.Dragon = next(0, 6*60, lastDragon)
+	}
+	// buffs: Mão do Barão dura 3:00 e Aspecto do Dragão (Ancião) 2:30, pra quem estava vivo
+	me := d.myTeam()
+	if lastBaron >= 0 && t-lastBaron < 180 {
+		tm.BaronBuff, tm.BaronUs = 180-(t-lastBaron), baronTeam != "" && baronTeam == me
+	}
+	if lastElder >= 0 && t-lastElder < 150 {
+		tm.ElderBuff, tm.ElderUs = 150-(t-lastElder), elderTeam != "" && elderTeam == me
+	}
 	switch {
 	case grubs < 3 && t < 14*60+45:
 		tm.Grubs = next(8*60, 0, -1)
@@ -680,7 +717,11 @@ func (c *ovCanvas) drawTimers(f ovFrame) {
 	}
 	var rows []row
 	if tm.Dragon >= 0 {
-		rows = append(rows, row{"Dragão", tm.Dragon, color.NRGBA{235, 140, 80, 255}})
+		nm := "Dragão"
+		if tm.Elder {
+			nm = "Ancião"
+		}
+		rows = append(rows, row{nm, tm.Dragon, color.NRGBA{235, 140, 80, 255}})
 	}
 	if tm.Grubs >= 0 {
 		rows = append(rows, row{"Acuaminas", tm.Grubs, color.NRGBA{170, 120, 220, 255}})
@@ -691,6 +732,18 @@ func (c *ovCanvas) drawTimers(f ovFrame) {
 	if tm.Baron >= 0 {
 		rows = append(rows, row{"Barão", tm.Baron, color.NRGBA{190, 110, 230, 255}})
 	}
+	buff := func(nm string, left float64, us bool) {
+		if left <= 0 {
+			return
+		}
+		col := color.NRGBA{255, 110, 110, 255} // do inimigo
+		if us {
+			col = ovGreen
+		}
+		rows = append(rows, row{nm, -left, col})
+	}
+	buff("Buff Barão", tm.BaronBuff, tm.BaronUs)
+	buff("Buff Ancião", tm.ElderBuff, tm.ElderUs)
 	if len(rows) == 0 {
 		return
 	}
@@ -711,6 +764,8 @@ func (c *ovCanvas) drawTimers(f ovFrame) {
 		v, col := "vivo", ovGreen
 		if r.t > 0 {
 			v, col = fmtClock(r.t), ovTitle
+		} else if r.t < 0 { // buff: tempo que ainda dura, na cor do time
+			v, col = fmtClock(-r.t), r.col
 		}
 		c.text(xx, y+h/2+c.px(4), v, 12, col, true)
 		xx += c.textW("00:00", 12, true) + gap
