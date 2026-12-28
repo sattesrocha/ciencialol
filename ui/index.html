@@ -773,6 +773,7 @@ a.lnk{color:var(--gold);cursor:pointer;text-decoration:underline}
 .ctrline b{color:#eb6e6e}.ctrline .ctrwr{color:var(--muted)}
 /* economia: com o app atrás de outra janela ou minimizado, as animações (neve, brilhos, anéis) param */
 html.idle *,html.idle *::before,html.idle *::after{animation-play-state:paused!important}
+html.idle .pfx,html.idle .pfx *,html.idle .pfx *::before,html.idle .pfx *::after{animation-play-state:running!important}
 .ovmaster{margin-bottom:16px;padding:16px 20px;border-color:var(--gold3)}
 .ovgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
 .ovsec{padding:18px 20px}
@@ -1873,6 +1874,8 @@ const PrendaFX = (()=>{
         </div>
       </div>`;
     document.body.appendChild(el); document.addEventListener("keydown", onKey);
+    // a roleta precisa da janela na frente: com o app atrás do LoL as animações paravam e travavam
+    try{ window.wakeAnim && window.wakeAnim(); }catch(e){} (async()=>{ try{ const ph=window.lcuPhase ? await window.lcuPhase() : ""; if(!/InProgress|ChampSelect|GameStart|Reconnect/.test(String(ph||"")) && window.focusApp) window.focusApp(); }catch(e){} })(); // em partida não rouba a tela
     el.querySelectorAll(".pfx-x,.pfx-close").forEach(b=>b.onclick=()=>close());
     const ok=el.querySelector(".pfx-ok"); if(ok) ok.onclick=()=>{ if(current && current.prenda && current.prenda.ts===pr.ts){ current.prenda.done=true; recPrenda(current.prenda, current.picks); save(); if(R.mode==="host") R.publish(); renderResults(false); } close(); };
     // 1) alarme + DERROTA
@@ -3866,13 +3869,15 @@ setInterval(selDock, 2000);
 // ---- economia de PC: janela sem foco por alguns segundos → para animações e vídeos ----
 (function(){
   let t=null; const root=document.documentElement;
-  const setIdle=v=>{ if(root.classList.contains("idle")===v) return; root.classList.toggle("idle", v);
+  const setIdle=v=>{ if(v && document.querySelector(".pfx")) v=false; // roleta da prenda na tela: animações nunca param
+    if(root.classList.contains("idle")===v) return; root.classList.toggle("idle", v);
     document.querySelectorAll("video").forEach(vd=>{ try{ if(v){ if(!vd.paused){ vd.dataset.idlep="1"; vd.pause(); } } else if(vd.dataset.idlep){ delete vd.dataset.idlep; vd.play().catch(()=>{}); } }catch(e){} }); };
   const upd=()=>{ const away=document.hidden || !document.hasFocus();
     if(!away){ clearTimeout(t); t=null; setIdle(false); } else if(!t && !root.classList.contains("idle")) t=setTimeout(()=>{ t=null; if(document.hidden || !document.hasFocus()) setIdle(true); }, 4000); };
   addEventListener("blur",upd); addEventListener("focus",upd); document.addEventListener("visibilitychange",upd);
   addEventListener("mousemove",()=>{ if(root.classList.contains("idle") && document.hasFocus()) setIdle(false); }, {passive:true});
   setInterval(upd, 3000); upd();
+  window.wakeAnim = () => { clearTimeout(t); t=null; setIdle(false); };
 })();
 // ---- perfil no site: o placar vai inteiro dentro do link (nada fica guardado em servidor) ----
 function profileLink(){
@@ -4296,6 +4301,9 @@ $("#admSave").onclick=async()=>{
 /* ============ NOVIDADES ============ */
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
+  { id:"2026-12-28a", date:"28 de dezembro", items:[
+    ["🔧","<b>Prendas</b>: a roleta traz o app pra frente e não trava mais as animações quando o app estava atrás do LoL."],
+  ]},
   { id:"2026-12-27q", date:"27 de dezembro", items:[
     ["🔧","<b>Fechando item</b>: quando o app já reconhece o item sozinho, clique nele (ou no +) pra fixar. Fixado, ele não some até você fechar o item ou vender as peças."],
   ]},
