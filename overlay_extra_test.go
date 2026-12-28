@@ -215,10 +215,11 @@ func TestBuffTimers(t *testing.T) {
 	tm = calcTimers(&d)
 	img, _, panels := renderOverlayHits(ovFrame{W: 1920, H: 1080, Timers: &tm})
 	r, ok := panels["timers"]
-	if !ok {
-		t.Fatal("sem timers")
+	b, ok2 := panels["buffs"]
+	if !ok || !ok2 || b.Dy() < 150 {
+		t.Fatal("sem timers/buffs", panels)
 	}
 	f, _ := os.Create("/tmp/timers.png")
-	png.Encode(f, img.SubImage(r))
+	png.Encode(f, img.SubImage(r.Union(b)))
 	f.Close()
 }

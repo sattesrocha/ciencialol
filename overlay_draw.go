@@ -302,6 +302,9 @@ func renderOverlayHits(f ovFrame) (*image.RGBA, []ovHit, map[string]image.Rectan
 	if len(f.Foe) > 0 && f.shows("foe") {
 		c.drawFoe(f)
 	}
+	if f.Timers != nil && (f.Timers.BaronBuff > 0 || f.Timers.ElderBuff > 0) && f.shows("buffs") {
+		c.drawBuffs(f)
+	}
 	if len(f.Players) > 0 && f.shows("scout") {
 		if f.ScoutOpen {
 			c.drawScout(f)

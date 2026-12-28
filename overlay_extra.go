@@ -732,18 +732,6 @@ func (c *ovCanvas) drawTimers(f ovFrame) {
 	if tm.Baron >= 0 {
 		rows = append(rows, row{"Barão", tm.Baron, color.NRGBA{190, 110, 230, 255}})
 	}
-	buff := func(nm string, left float64, us bool) {
-		if left <= 0 {
-			return
-		}
-		col := color.NRGBA{255, 110, 110, 255} // do inimigo
-		if us {
-			col = ovGreen
-		}
-		rows = append(rows, row{nm, -left, col})
-	}
-	buff("Buff Barão", tm.BaronBuff, tm.BaronUs)
-	buff("Buff Ancião", tm.ElderBuff, tm.ElderUs)
 	if len(rows) == 0 {
 		return
 	}
@@ -764,8 +752,6 @@ func (c *ovCanvas) drawTimers(f ovFrame) {
 		v, col := "vivo", ovGreen
 		if r.t > 0 {
 			v, col = fmtClock(r.t), ovTitle
-		} else if r.t < 0 { // buff: tempo que ainda dura, na cor do time
-			v, col = fmtClock(-r.t), r.col
 		}
 		c.text(xx, y+h/2+c.px(4), v, 12, col, true)
 		xx += c.textW("00:00", 12, true) + gap
@@ -889,6 +875,74 @@ func coreKey(c *ovCore) string {
 }
 
 // avisos do inimigo da rota (15 s), ao lado, logo abaixo do "Fechando item"
+// cards dos buffs ativos (Barão em roxo, Ancião no fogo azul-esverdeado), do lado direito
+func (c *ovCanvas) drawBuffs(f ovFrame) {
+	tm := f.Timers
+	type card struct {
+		title, sub         string
+		left, total        float64
+		us                 bool
+		bg, edge, head, hi color.NRGBA // fundo, borda/barra, faixa do título, texto claro
+		lo                 color.NRGBA // texto secundário
+	}
+	var cs []card
+	if tm.BaronBuff > 0 {
+		sub := ""
+		if tm.Baron > 0 {
+			sub = "Próximo Barão em " + fmtClock(tm.Baron)
+		}
+		cs = append(cs, card{"Buff do Barão", sub, tm.BaronBuff, 180, tm.BaronUs,
+			color.NRGBA{26, 16, 48, 228}, color.NRGBA{127, 119, 221, 255}, color.NRGBA{38, 33, 92, 255}, color.NRGBA{238, 237, 254, 255}, color.NRGBA{175, 169, 236, 255}})
+	}
+	if tm.ElderBuff > 0 {
+		cs = append(cs, card{"Buff do Ancião", "Execução abaixo de 20% de vida", tm.ElderBuff, 150, tm.ElderUs,
+			color.NRGBA{10, 28, 29, 228}, color.NRGBA{93, 202, 165, 255}, color.NRGBA{4, 52, 44, 255}, color.NRGBA{225, 245, 238, 255}, color.NRGBA{93, 202, 165, 255}})
+	}
+	if len(cs) == 0 {
+		return
+	}
+	pad, head, gap := c.px(12), c.px(28), c.px(8)
+	ch := head + c.px(72)
+	w := c.px(250)
+	h := len(cs)*ch + (len(cs)-1)*gap
+	dx, dy := f.W-w-c.px(16), int(0.30*float64(f.H))
+	for _, n := range []string{"core", "foe"} { // embaixo do Fechando item e do aviso do inimigo
+		if r, ok := c.panels[n]; ok && r.Max.Y+c.px(6) > dy {
+			dx, dy = r.Max.X-w, r.Max.Y+c.px(6)
+		}
+	}
+	x, y := c.place(f, "buffs", dx, dy, w, h)
+	for i, b := range cs {
+		cy := y + i*(ch+gap)
+		bw := math.Max(1, c.s)
+		c.box(x, cy, w, ch, 8*c.s, bw, b.bg, b.edge)
+		in := int(bw)
+		c.box(x+in, cy+in, w-2*in, head-in, 7*c.s, 0, b.head, b.head)
+		c.box(x+in, cy+head, w-2*in, in, 0, 0, b.edge, b.edge)
+		c.hits = append(c.hits, ovHit{image.Rect(x, cy, x+w, cy+head), "drag:buffs"})
+		c.text(x+pad, cy+c.px(19), b.title, 12.5, b.hi, true)
+		tag, tbg, tfg := "Inimigo", color.NRGBA{80, 19, 19, 255}, color.NRGBA{247, 193, 193, 255}
+		if b.us {
+			tag, tbg, tfg = "Seu time", color.NRGBA{23, 52, 4, 255}, color.NRGBA{192, 221, 151, 255}
+		}
+		tw := c.textW(tag, 10.5, true) + c.px(14)
+		c.box(x+w-pad-tw, cy+c.px(6), tw, c.px(17), 5*c.s, 0, tbg, tbg)
+		c.text(x+w-pad-tw+c.px(7), cy+c.px(18.5), tag, 10.5, tfg, true)
+		ty := cy + head + c.px(32)
+		nx := x + pad + c.text(x+pad, ty, fmtClock(b.left), 26, b.hi, true)
+		c.text(nx+c.px(8), ty, "de "+fmtClock(b.total), 11.5, b.lo, true)
+		by := ty + c.px(9)
+		bwid := w - 2*pad
+		c.box(x+pad, by, bwid, c.px(6), 3*c.s, 0, b.head, b.head)
+		if fw := int(float64(bwid) * math.Min(1, b.left/b.total)); fw > c.px(6) {
+			c.box(x+pad, by, fw, c.px(6), 3*c.s, 0, b.edge, b.edge)
+		}
+		if b.sub != "" {
+			c.text(x+pad, by+c.px(22), b.sub, 11, b.lo, true)
+		}
+	}
+}
+
 func (c *ovCanvas) drawFoe(f ovFrame) {
 	if len(f.Foe) == 0 {
 		return
