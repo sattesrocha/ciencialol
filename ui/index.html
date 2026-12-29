@@ -4238,7 +4238,7 @@ function renderAdmin(){
   const box=$("#admBox"); if(!box) return; const c=CFG;
   const defHero=htmlToTxt($("#heroText").dataset.def||$("#heroText").innerHTML);
   const fl=c.flags||{};
-  const news=allNews().length ? [...new Map([...NEWS.map(d=>[d.id,{id:d.id,date:d.date,hidden:false,items:d.items.map(([i,t])=>[i,htmlToTxt(t)])}]), ...(c.news||[]).map(d=>[d.id,d])]).values()] : [];
+  const news=[...new Map([...NEWS.map(d=>[d.id,{id:d.id,date:d.date,hidden:!!d.draft,items:d.items.map(([i,t])=>[i,htmlToTxt(t)])}]), ...(c.news||[]).map(d=>[d.id,d])]).values()];
   news.sort((a,b)=>(b.id==="inicio"?"0":b.id).localeCompare(a.id==="inicio"?"0":a.id));
   // notas excluídas ficam guardadas só como "apagada" (pra não voltarem as que vêm dentro do programa)
   admRemoved = new Set(news.filter(d=>d.removed).map(d=>d.id));
@@ -4257,7 +4257,7 @@ function renderAdmin(){
       <div class="admov">${OV_SECTIONS.map((sec,si)=>admOvRow("sec"+si, sec.t, sec.d, true)+sec.items.map(([k,t,d])=>admOvRow(k,t,d,false)).join("")).join("")}</div></div>
     <div class="admsec"><h3>😈 Prendas</h3><p class="note">Uma por linha.</p><textarea id="admPr" class="tall">${esc((c.prendas||PRENDAS).join("\n"))}</textarea></div>
     <div class="admsec"><h3>⚡ Prendas supremas</h3><p class="note">Uma por linha.</p><textarea id="admSu" class="tall">${esc((c.supremas||SUPREMAS).join("\n"))}</textarea></div>
-    <div class="admsec"><h3>✨ Notas de atualização</h3><p class="note">Cada item numa linha, no formato <b>emoji | texto</b>. Use **assim** pra negrito. A nota mais recente faz a aba Novidades brilhar de novo.</p>
+    <div class="admsec"><h3>✨ Notas de atualização</h3><p class="note">Cada item numa linha, no formato <b>emoji | texto</b>. Use **assim** pra negrito. A nota mais recente faz a aba Novidades brilhar de novo. Notas novas de cada versão chegam <b>ocultas</b>: aperte Mostrar e depois 📤 Publicar pra todos pra elas aparecerem.</p>
       <button class="btn sm" id="admNewNote">+ Nova nota</button>
       <div id="admNews">${shown.map(d=>admNoteHtml(d)).join("")}</div>
       <p class="note" id="admRemovedTxt" style="margin-top:10px"></p></div>`;
@@ -4300,16 +4300,16 @@ $("#admSave").onclick=async()=>{
 /* ============ NOVIDADES ============ */
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
-  { id:"2026-12-29d", date:"29 de dezembro", items:[
+  { id:"2026-12-29d", draft:true, date:"29 de dezembro", items:[
     ["🔧","<b>Valor em itens</b>: a sua rota sempre aparece (em dourado), mesmo em partida com bots ou quando o jogo não informa a rota de alguém."],
   ]},
-  { id:"2026-12-29c", date:"29 de dezembro", items:[
+  { id:"2026-12-29c", draft:true, date:"29 de dezembro", items:[
     ["⚖️","<b>Valor em itens</b>: não conta mais os itens iniciais (Doran, pet da selva, item de suporte, Ceifador), poções, sentinelas e amuletos. A partida começa empatada e só mostra vantagem quando alguém compra item de verdade."],
   ]},
-  { id:"2026-12-29b", date:"29 de dezembro", items:[
+  { id:"2026-12-29b", draft:true, date:"29 de dezembro", items:[
     ["🎨","<b>Desempenho</b> e <b>Valor em itens</b> com o visual novo: números em blocos e o total do time destacado."],
   ]},
-  { id:"2026-12-29a", date:"29 de dezembro", items:[
+  { id:"2026-12-29a", draft:true, date:"29 de dezembro", items:[
     ["🎨","<b>Overlay com visual novo</b>: os timers do alto viraram cards com a cor de cada monstro (Dragão, Acuaminas, Arauto, Barão e Ancião), e os cards da tela de carregamento ganharam o visual do app."],
   ]},
   { id:"2026-12-28c", date:"28 de dezembro", items:[
@@ -4570,7 +4570,8 @@ const NEWS = [
 ];
 function allNews(){
   const over=new Map((CFG.news||[]).map(d=>[d.id,d]));
-  const list=[...NEWS.filter(d=>!over.has(d.id)).map(d=>({...d, html:true})), ...(CFG.news||[]).map(d=>({...d, html:false}))].filter(d=>!d.hidden && d.items.length);
+  // nota com draft:true vem oculta: só aparece quando o admin aperta Mostrar e publica
+  const list=[...NEWS.filter(d=>!over.has(d.id) && !d.draft).map(d=>({...d, html:true})), ...(CFG.news||[]).map(d=>({...d, html:false}))].filter(d=>!d.hidden && d.items.length);
   const ord=id=> id==="inicio" ? "0" : id;
   return list.sort((a,b)=>ord(b.id).localeCompare(ord(a.id)));
 }
