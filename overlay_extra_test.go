@@ -1,6 +1,7 @@
 package main
 
 import (
+	"image"
 	"image/png"
 	"os"
 	"strconv"
@@ -261,5 +262,17 @@ func TestItemDiffMyLane(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("sem a minha rota: %+v", lanes)
+	}
+}
+
+func TestPanelsNoOverlap(t *testing.T) {
+	m := ovMetrics{Min: 10, CSMin: 6, GoldMin: 400, KP: 50, VisMin: 0.5}
+	lanes := []ovLane{{"Topo", "A", "B", 100, false}, {"Meio", "C", "D", -50, true}}
+	// "Valor em itens" arrastado pra cima do "Desempenho"
+	f := ovFrame{W: 1920, H: 1080, Metrics: &m, Lanes: lanes, HasItems: true, Pos: map[string]image.Point{"items": {X: 1700, Y: 80}}}
+	_, _, panels := renderOverlayHits(f)
+	a, b := panels["metrics"], panels["items"]
+	if a.Empty() || b.Empty() || a.Overlaps(b) {
+		t.Fatalf("sobreposto: %v %v", a, b)
 	}
 }

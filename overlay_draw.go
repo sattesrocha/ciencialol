@@ -79,8 +79,48 @@ func (c *ovCanvas) place(f ovFrame, name string, x, y, w, h int) (int, int) {
 	}
 	x = max(0, min(x, f.W-w))
 	y = max(0, min(y, f.H-h))
+	if name != "scout" {
+		x, y = c.free(f, x, y, w, h)
+	}
 	c.panels[name] = image.Rect(x, y, x+w, y+h)
 	return x, y
+}
+
+// painéis nunca ficam um em cima do outro: se o lugar já tem painel, encosta do lado
+// (embaixo, em cima, à esquerda ou à direita), no lugar livre mais perto de onde ele estaria
+func (c *ovCanvas) free(f ovFrame, x, y, w, h int) (int, int) {
+	gap := c.px(6)
+	hits := func(r image.Rectangle) bool {
+		for n, o := range c.panels {
+			if n != "scout" && r.Overlaps(o.Inset(-gap + 1)) {
+				return true
+			}
+		}
+		return false
+	}
+	want := image.Rect(x, y, x+w, y+h)
+	if !hits(want) {
+		return x, y
+	}
+	type pt struct{ x, y int }
+	var cand []pt
+	for _, o := range c.panels {
+		cand = append(cand, pt{x, o.Max.Y + gap}, pt{x, o.Min.Y - gap - h}, pt{o.Min.X - gap - w, y}, pt{o.Max.X + gap, y},
+			pt{o.Min.X, o.Max.Y + gap}, pt{o.Max.X - w, o.Max.Y + gap})
+	}
+	best, bd := pt{x, y}, -1
+	for _, p := range cand {
+		if p.x < 0 || p.y < 0 || p.x+w > f.W || p.y+h > f.H {
+			continue
+		}
+		if hits(image.Rect(p.x, p.y, p.x+w, p.y+h)) {
+			continue
+		}
+		if d := (p.x-x)*(p.x-x) + (p.y-y)*(p.y-y); bd < 0 || d < bd {
+			best, bd = p, d
+		}
+	}
+	return best.x, best.y
 }
 
 // área clicável do overlay e o que ela faz
