@@ -276,3 +276,16 @@ func TestPanelsNoOverlap(t *testing.T) {
 		t.Fatalf("sobreposto: %v %v", a, b)
 	}
 }
+
+func TestPanelsSideBySide(t *testing.T) {
+	m := ovMetrics{Min: 10, CSMin: 6, GoldMin: 400, KP: 50, VisMin: 0.5}
+	lanes := []ovLane{{"Topo", "A", "B", 100, false}}
+	// as duas abas estavam lado a lado no alto; ao abrir, continuam lado a lado
+	f := ovFrame{W: 1920, H: 1080, Metrics: &m, Lanes: lanes, HasItems: true,
+		Pos: map[string]image.Point{"metrics": {X: 180, Y: 40}, "items": {X: 300, Y: 40}}}
+	_, _, panels := renderOverlayHits(f)
+	a, b := panels["metrics"], panels["items"]
+	if a.Overlaps(b) || b.Min.Y != a.Min.Y {
+		t.Fatalf("não ficaram lado a lado: %v %v", a, b)
+	}
+}

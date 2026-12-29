@@ -87,7 +87,7 @@ func (c *ovCanvas) place(f ovFrame, name string, x, y, w, h int) (int, int) {
 }
 
 // painéis nunca ficam um em cima do outro: se o lugar já tem painel, encosta do lado
-// (embaixo, em cima, à esquerda ou à direita), no lugar livre mais perto de onde ele estaria
+// (de preferência à direita ou à esquerda, na mesma altura; senão embaixo ou em cima)
 func (c *ovCanvas) free(f ovFrame, x, y, w, h int) (int, int) {
 	gap := c.px(6)
 	hits := func(r image.Rectangle) bool {
@@ -116,7 +116,8 @@ func (c *ovCanvas) free(f ovFrame, x, y, w, h int) (int, int) {
 		if hits(image.Rect(p.x, p.y, p.x+w, p.y+h)) {
 			continue
 		}
-		if d := (p.x-x)*(p.x-x) + (p.y-y)*(p.y-y); bd < 0 || d < bd {
+		// prefere ficar do lado (mesma altura), como estavam as abas minimizadas; descer custa mais
+		if d := (p.x-x)*(p.x-x) + 9*(p.y-y)*(p.y-y); bd < 0 || d < bd {
 			best, bd = p, d
 		}
 	}
