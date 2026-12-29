@@ -588,10 +588,10 @@ func (c *ovCanvas) drawLoadingBox(x, y, w, h int, p ovPlayer, edge color.NRGBA, 
 		bw = math.Max(2, 2.5*c.s)
 	}
 	if !strong {
-		edge = color.NRGBA{90, 74, 40, 255}
+		edge = color.NRGBA{43, 69, 105, 255}
 		bw = math.Max(1, 1.5*c.s)
 	}
-	c.box(x, y, w, h, 5*c.s, bw, color.NRGBA{5, 11, 19, 252}, edge)
+	c.box(x, y, w, h, 10*c.s, bw, color.NRGBA{11, 20, 36, 252}, edge)
 	in := int(math.Ceil(bw))
 	cx := x + w/2
 	pad := c.px(12)
@@ -602,7 +602,7 @@ func (c *ovCanvas) drawLoadingBox(x, y, w, h int, p ovPlayer, edge color.NRGBA, 
 		art = p.icon
 	}
 	if art != nil {
-		c.picture(art, x+in, y+in, w-2*in, imgH, 4*c.s, edge, 0, int(float64(imgH)*.5))
+		c.picture(art, x+in, y+in, w-2*in, imgH, 9*c.s, edge, 0, int(float64(imgH)*.5))
 	}
 	// nick por cima da arte; campeão e rota embaixo
 	name, sub := p.Name, p.Champ
@@ -620,10 +620,8 @@ func (c *ovCanvas) drawLoadingBox(x, y, w, h int, p ovPlayer, edge color.NRGBA, 
 	if sub != "" {
 		c.textCenter(cx, y+imgH+c.px(14), c.fit(sub, 12.5, false, w-2*pad), 12.5, ovDim, false)
 	}
-	sep := color.NRGBA{120, 90, 40, 110}
-	c.box(x+pad*2, y+imgH+c.px(26), w-4*pad, int(math.Max(1, c.s)), 0, 0, sep, sep)
-	yy := y + imgH + c.px(56)
-	// elo grande, na cor do elo
+	tile := color.NRGBA{19, 34, 58, 255} // mesmo azul dos painéis do app
+	// elo: bloco com fundo na cor do elo, temporada embaixo
 	tier, rest := p.Rank, ""
 	if i := strings.IndexByte(p.Rank, ' '); i > 0 {
 		tier, rest = p.Rank[:i], p.Rank[i:]
@@ -631,37 +629,44 @@ func (c *ovCanvas) drawLoadingBox(x, y, w, h int, p ovPlayer, edge color.NRGBA, 
 	if tier == "Grão-Mestre" || p.Rank == "Grão-Mestre" {
 		tier, rest = "Grão-Mestre", ""
 	}
+	tc, ok := tierCol[tier]
+	if !ok {
+		tc = ovDim
+	}
+	ty := y + imgH + c.px(26)
+	tbg := color.NRGBA{tc.R / 6, tc.G / 6, tc.B / 6, 255}
+	tedge := color.NRGBA{tc.R / 2, tc.G / 2, tc.B / 2, 255}
+	if p.Rank == "" || p.Rank == "Sem elo" || (!p.Ready && !p.RankReady) {
+		tbg, tedge = tile, color.NRGBA{43, 69, 105, 255}
+	}
+	c.box(x+pad, ty, w-2*pad, c.px(50), 7*c.s, math.Max(1, c.s), tbg, tedge)
+	yy := ty + c.px(23)
 	switch {
 	case !p.Ready && !p.RankReady:
-		c.textCenter(cx, yy, "buscando…", 15, ovDim, false)
+		c.textCenter(cx, yy+c.px(6), "buscando…", 15, ovDim, false)
 		return
 	case p.Rank == "" || p.Rank == "Sem elo":
 		c.textCenter(cx, yy, "Sem elo", 18, ovDim, true)
 	default:
-		tc, ok := tierCol[tier]
-		if !ok {
-			tc = ovTitle
-		}
 		t1, t2 := tier+rest, fmt.Sprintf("  %d PDL", p.LP)
 		tw := c.textW(t1, 19, true) + c.textW(t2, 13, false)
 		xx := cx - tw/2
 		xx += c.text(xx, yy, t1, 19, tc, true)
-		c.text(xx, yy, t2, 13, ovDim, false)
+		c.text(xx, yy, t2, 13, ovBody, false)
 	}
-	// temporada
-	yy += c.px(21)
+	yy += c.px(19)
 	if p.SeasonWR >= 0 {
 		t1, t2 := fmt.Sprintf("%d%%", p.SeasonWR), fmt.Sprintf("  na temporada · %d jogos", p.SeasonN)
 		if p.Flex {
 			t2 = fmt.Sprintf("  na flex · %d jogos", p.SeasonN)
 		}
-		tw := c.textW(t1, 14, true) + c.textW(t2, 12, false)
+		tw := c.textW(t1, 13.5, true) + c.textW(t2, 11.5, false)
 		xx := cx - tw/2
-		xx += c.text(xx, yy, t1, 14, wrCol(p.SeasonWR), true)
-		c.text(xx, yy, t2, 12, ovDim, false)
+		xx += c.text(xx, yy, t1, 13.5, wrCol(p.SeasonWR), true)
+		c.text(xx, yy, t2, 11.5, ovBody, false)
 	}
 	// etiquetas
-	yy += c.px(10)
+	yy = ty + c.px(58)
 	var line []ovBadge
 	lineW := 0
 	rows := 0
@@ -672,14 +677,14 @@ func (c *ovCanvas) drawLoadingBox(x, y, w, h int, p ovPlayer, edge color.NRGBA, 
 		}
 		xx := cx - lineW/2
 		for _, b := range line {
-			xx += c.pill(xx, yy, b.Text, 12.5, badgeCol(b.Kind), 0) + c.px(5)
+			xx += c.pill(xx, yy, b.Text, 12, badgeCol(b.Kind), 0) + c.px(5)
 		}
-		yy += c.px(25)
+		yy += c.px(24)
 		rows++
 		line, lineW = nil, 0
 	}
 	for _, b := range p.Badges {
-		bwid := c.pillW(b.Text, 12.5)
+		bwid := c.pillW(b.Text, 12)
 		if lineW > 0 && lineW+c.px(5)+bwid > w-2*pad {
 			flush()
 		}
@@ -694,29 +699,34 @@ func (c *ovCanvas) drawLoadingBox(x, y, w, h int, p ovPlayer, edge color.NRGBA, 
 		c.textCenter(cx, y+h-c.px(40), "buscando histórico…", 12.5, ovDim, false)
 		return
 	}
-	// números grandes: com o campeão e KDA
-	by := y + h - c.px(58)
-	if p.KDA != "" { // K/D/A médio das últimas partidas, no espaço do meio
-		ky := by - c.px(52)
+	// dois blocos: com o campeão e KDA
+	sy := y + h - c.px(98)
+	if p.KDA != "" { // K/D/A médio das últimas partidas
+		ky := sy - c.px(10)
 		t1, t2 := "K/D/A médio  ", strings.ReplaceAll(p.KDA, "/", " / ")
 		tw := c.textW(t1, 11.5, false) + c.textW(t2, 13, true)
 		xx := cx - tw/2
 		xx += c.text(xx, ky, t1, 11.5, ovDim, false)
 		c.text(xx, ky, t2, 13, ovBody, true)
 	}
-	half := (w - 2*pad) / 2
-	lx, rx := x+pad+half/2, x+pad+half+half/2
-	c.textCenter(lx, by-c.px(20), "COM ELE", 10.5, ovDim, false)
-	c.textCenter(rx, by-c.px(20), "KDA", 10.5, ovDim, false)
+	gap := c.px(6)
+	half := (w - 2*pad - gap) / 2
+	lx, rx := x+pad, x+pad+half+gap
+	for _, tx := range []int{lx, rx} {
+		c.box(tx, sy, half, c.px(48), 7*c.s, 0, tile, tile)
+	}
+	c.textCenter(lx+half/2, sy+c.px(16), "Com o campeão", 10.5, ovDim, false)
+	c.textCenter(rx+half/2, sy+c.px(16), "KDA", 10.5, ovDim, false)
+	vy := sy + c.px(39)
 	if p.ChampN > 0 {
 		cwr := p.ChampW * 100 / p.ChampN
 		t1, t2 := fmt.Sprintf("%d%%", cwr), fmt.Sprintf(" (%d)", p.ChampN)
 		tw := c.textW(t1, 17, true) + c.textW(t2, 12, false)
-		xx := lx - tw/2
-		xx += c.text(xx, by, t1, 17, wrCol(cwr), true)
-		c.text(xx, by, t2, 12, ovDim, false)
+		xx := lx + half/2 - tw/2
+		xx += c.text(xx, vy, t1, 17, wrCol(cwr), true)
+		c.text(xx, vy, t2, 12, ovDim, false)
 	} else {
-		c.textCenter(lx, by, "1ª vez", 15, ovDim, true)
+		c.textCenter(lx+half/2, vy, "1ª vez", 15, ovDim, true)
 	}
 	if p.KDA != "" {
 		kc := ovBody
@@ -726,21 +736,21 @@ func (c *ovCanvas) drawLoadingBox(x, y, w, h int, p ovPlayer, edge color.NRGBA, 
 		case p.KDARatio < 2:
 			kc = ovRed
 		}
-		c.textCenter(rx, by, fmtDec(p.KDARatio, 2), 17, kc, true)
+		c.textCenter(rx+half/2, vy, fmtDec(p.KDARatio, 2), 17, kc, true)
 	}
 	// últimas partidas
 	if p.RecentN > 0 {
-		ly := y + h - c.px(24)
+		ly := y + h - c.px(26)
 		c.text(x+pad, ly, fmt.Sprintf("Últimas %d", p.RecentN), 12, ovDim, false)
 		c.textRight(x+w-pad, ly, fmt.Sprintf("%dV %dD", p.RecentW, p.RecentN-p.RecentW), 13, wrCol(p.RecentW*100/p.RecentN), true)
-		bx, bwid, bh := x+pad, w-2*pad, c.px(7)
+		bx, bwid, bh := x+pad, w-2*pad, c.px(8)
 		bar := ly + c.px(7)
 		gw := bwid * p.RecentW / p.RecentN
-		red := color.NRGBA{180, 70, 70, 255}
-		c.box(bx, bar, bwid, bh, 3*c.s, 0, red, red)
+		red := color.NRGBA{232, 64, 87, 255}
+		c.box(bx, bar, bwid, bh, 4*c.s, 0, red, red)
 		if gw > 0 {
-			gr := color.NRGBA{70, 180, 105, 255}
-			c.box(bx, bar, gw, bh, 3*c.s, 0, gr, gr)
+			gr := color.NRGBA{47, 211, 138, 255}
+			c.box(bx, bar, gw, bh, 4*c.s, 0, gr, gr)
 		}
 	}
 }

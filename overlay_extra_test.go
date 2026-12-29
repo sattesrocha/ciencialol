@@ -216,3 +216,19 @@ func TestBuffTimers(t *testing.T) {
 	png.Encode(f, img.SubImage(r.Union(b)))
 	f.Close()
 }
+
+func TestTimersLook(t *testing.T) {
+	if os.Getenv("OVPNG") == "" {
+		t.Skip()
+	}
+	tm := ovTimers{Dragon: 95, Grubs: 0, Herald: -1, Baron: 312}
+	img, _, panels := renderOverlayHits(ovFrame{W: 1920, H: 1080, Timers: &tm})
+	f, _ := os.Create(os.Getenv("OVPNG") + "/timers.png")
+	png.Encode(f, img.SubImage(panels["timers"]))
+	f.Close()
+	tm = ovTimers{Dragon: 0, Elder: true, Grubs: -1, Herald: -1, Baron: 0}
+	img, _, panels = renderOverlayHits(ovFrame{W: 1920, H: 1080, Timers: &tm})
+	f, _ = os.Create(os.Getenv("OVPNG") + "/timers2.png")
+	png.Encode(f, img.SubImage(panels["timers"]))
+	f.Close()
+}

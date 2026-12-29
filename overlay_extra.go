@@ -657,56 +657,53 @@ func (c *ovCanvas) drawCoreChoice(f ovFrame) {
 	c.textCenter(x+w/2, iy+isz+c.px(15), "clique no item", 10.5, ovDim, false)
 }
 
+// timers no alto: um card pequeno por objetivo, cada um com a cor do monstro (mesmo estilo dos cards de buff)
 func (c *ovCanvas) drawTimers(f ovFrame) {
 	tm := f.Timers
-	type row struct {
-		name string
-		t    float64
-		col  color.NRGBA
+	type card struct {
+		name             string
+		t                float64
+		bg, edge, hi, lo color.NRGBA
 	}
-	var rows []row
+	var cs []card
 	if tm.Dragon >= 0 {
-		nm := "Dragão"
 		if tm.Elder {
-			nm = "Ancião"
+			cs = append(cs, card{"Ancião", tm.Dragon, color.NRGBA{10, 28, 29, 230}, color.NRGBA{93, 202, 165, 255}, color.NRGBA{225, 245, 238, 255}, color.NRGBA{93, 202, 165, 255}})
+		} else {
+			cs = append(cs, card{"Dragão", tm.Dragon, color.NRGBA{40, 18, 10, 230}, color.NRGBA{216, 90, 48, 255}, color.NRGBA{250, 236, 231, 255}, color.NRGBA{240, 153, 123, 255}})
 		}
-		rows = append(rows, row{nm, tm.Dragon, color.NRGBA{235, 140, 80, 255}})
 	}
 	if tm.Grubs >= 0 {
-		rows = append(rows, row{"Acuaminas", tm.Grubs, color.NRGBA{170, 120, 220, 255}})
+		cs = append(cs, card{"Acuaminas", tm.Grubs, color.NRGBA{36, 12, 30, 230}, color.NRGBA{212, 83, 126, 255}, color.NRGBA{251, 234, 240, 255}, color.NRGBA{237, 147, 177, 255}})
 	}
 	if tm.Herald >= 0 {
-		rows = append(rows, row{"Arauto", tm.Herald, color.NRGBA{150, 120, 230, 255}})
+		cs = append(cs, card{"Arauto", tm.Herald, color.NRGBA{8, 22, 42, 230}, color.NRGBA{55, 138, 221, 255}, color.NRGBA{230, 241, 251, 255}, color.NRGBA{133, 183, 235, 255}})
 	}
 	if tm.Baron >= 0 {
-		rows = append(rows, row{"Barão", tm.Baron, color.NRGBA{190, 110, 230, 255}})
+		cs = append(cs, card{"Barão", tm.Baron, color.NRGBA{26, 16, 48, 230}, color.NRGBA{127, 119, 221, 255}, color.NRGBA{238, 237, 254, 255}, color.NRGBA{175, 169, 236, 255}})
 	}
-	if len(rows) == 0 {
+	if len(cs) == 0 {
 		return
 	}
-	pad, gap := c.px(10), c.px(14)
-	h := c.px(28)
-	w := pad
-	for _, r := range rows {
-		w += c.textW(r.name, 11.5, true) + c.px(6) + c.textW("00:00", 12, true) + gap
-	}
-	w += c.px(22) - gap + pad
-	x, y := c.place(f, "timers", f.W/2-w/2, c.px(8), w, h)
-	c.box(x, y, w, h, 6*c.s, math.Max(1, c.s), color.NRGBA{4, 12, 22, 214}, color.NRGBA{120, 90, 40, 190})
-	c.hits = append(c.hits, ovHit{image.Rect(x, y, x+w-c.px(24), y+h), "drag:timers"})
-	xx := x + pad
-	for _, r := range rows {
-		c.text(xx, y+h/2+c.px(4), r.name, 11.5, r.col, true)
-		xx += c.textW(r.name, 11.5, true) + c.px(6)
-		v, col := "vivo", ovGreen
-		if r.t > 0 {
-			v, col = fmtClock(r.t), ovTitle
-		}
-		c.text(xx, y+h/2+c.px(4), v, 12, col, true)
-		xx += c.textW("00:00", 12, true) + gap
-	}
+	cw, ch, gap := c.px(96), c.px(46), c.px(6)
 	bs := c.px(16)
-	c.button(x+w-pad-bs+c.px(4), y+(h-bs)/2, bs, "–", "min:timers")
+	w := len(cs)*cw + (len(cs)-1)*gap + gap + bs
+	x, y := c.place(f, "timers", f.W/2-w/2, c.px(8), w, ch)
+	c.hits = append(c.hits, ovHit{image.Rect(x, y, x+w-bs-gap, y+ch), "drag:timers"})
+	bw := math.Max(1, c.s)
+	for i, k := range cs {
+		cx := x + i*(cw+gap)
+		c.box(cx, y, cw, ch, 8*c.s, bw, k.bg, k.edge)
+		c.box(cx+c.px(10), y+c.px(7), c.px(3), ch-c.px(14), 1.5*c.s, 0, k.edge, k.edge)
+		tx := cx + c.px(19)
+		c.text(tx, y+c.px(18), k.name, 11, k.lo, true)
+		if k.t > 0 {
+			c.text(tx, y+c.px(38), fmtClock(k.t), 17, k.hi, true)
+		} else {
+			c.pill(tx, y+c.px(23), "vivo", 11, ovGreen, 0)
+		}
+	}
+	c.button(x+w-bs, y+(ch-bs)/2, bs, "–", "min:timers")
 }
 
 func (c *ovCanvas) drawDeath(f ovFrame) {
