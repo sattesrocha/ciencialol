@@ -1057,8 +1057,12 @@ func (c *ovCanvas) drawItems(f ovFrame) {
 			c.text(xx, by, l.Lane, 10.5, ovDim, false)
 			xx += c.px(54)
 		}
-		names := c.fit(l.Mine+" x "+l.Them, 11.5, false, x+w-pad-c.px(56)-xx)
-		c.text(xx, by, names, 11.5, ovBody, false)
+		names := c.fit(l.Mine+" x "+l.Them, 11.5, l.Me, x+w-pad-c.px(56)-xx)
+		nc := ovBody
+		if l.Me { // a sua rota em destaque
+			nc = ovGold
+		}
+		c.text(xx, by, names, 11.5, nc, l.Me)
 		c.textRight(x+w-pad, by, fmtGold(l.Diff), 12.5, diffCol(l.Diff), true)
 		yy += lh
 	}

@@ -3,6 +3,7 @@ package main
 import (
 	"image/png"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -231,4 +232,34 @@ func TestTimersLook(t *testing.T) {
 	f, _ = os.Create(os.Getenv("OVPNG") + "/timers2.png")
 	png.Encode(f, img.SubImage(panels["timers"]))
 	f.Close()
+}
+
+func TestItemDiffMyLane(t *testing.T) {
+	var d ldAll
+	d.ActivePlayer.RiotID = "Eu#BR1"
+	pos := []string{"TOP", "JUNGLE", "MIDDLE", "BOTTOM", ""} // eu (suporte) sem rota, como em partida com bots
+	for i := 0; i < 5; i++ {
+		p := ldPlayer{Team: "ORDER", ChampionName: "A" + strconv.Itoa(i), Position: pos[i]}
+		if i == 4 {
+			p.RiotID, p.ChampionName = "Eu#BR1", "Alistar"
+		}
+		d.AllPlayers = append(d.AllPlayers, p)
+	}
+	epos := []string{"TOP", "JUNGLE", "MIDDLE", "BOTTOM", "BOTTOM"} // bot com rota repetida
+	for i := 0; i < 5; i++ {
+		d.AllPlayers = append(d.AllPlayers, ldPlayer{Team: "CHAOS", ChampionName: "B" + strconv.Itoa(i), Position: epos[i]})
+	}
+	lanes, _, ok := calcItemDiff(&d, map[int]int{})
+	if !ok || len(lanes) != 5 {
+		t.Fatalf("%+v", lanes)
+	}
+	found := false
+	for _, l := range lanes {
+		if l.Me && l.Mine == "Alistar" && l.Them != "" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("sem a minha rota: %+v", lanes)
+	}
 }

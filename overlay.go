@@ -259,6 +259,7 @@ type ovLane struct {
 	Lane       string
 	Mine, Them string
 	Diff       int
+	Me         bool // a sua rota
 }
 
 var laneOrder = []string{"TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"}
@@ -293,18 +294,39 @@ func calcItemDiff(d *ldAll, prices map[int]int) (lanes []ovLane, team int, ok bo
 		return m
 	}
 	a, b := byPos(mine), byPos(them)
-	if len(a) == len(mine) && len(b) == len(them) && len(a) == 5 {
-		for _, pos := range laneOrder {
-			x, y := a[pos], b[pos]
-			if x == nil || y == nil {
-				continue
+	used := map[*ldPlayer]bool{}
+	row := func(lane string, x, y *ldPlayer) {
+		used[x], used[y] = true, true
+		lanes = append(lanes, ovLane{lane, x.ChampionName, y.ChampionName, itemValue(x, prices) - itemValue(y, prices), x == me})
+	}
+	// rota a rota, com quem tiver a mesma rota dos dois lados (partida com bots pode faltar rota em alguém)
+	for _, pos := range laneOrder {
+		if x, y := a[pos], b[pos]; x != nil && y != nil && !used[x] && !used[y] {
+			row(laneName[pos], x, y)
+		}
+	}
+	// quem sobrou (sem rota ou rota repetida): na ordem da lista, você primeiro
+	var restA, restB []*ldPlayer
+	for _, p := range mine {
+		if !used[p] {
+			if p == me {
+				restA = append([]*ldPlayer{p}, restA...)
+			} else {
+				restA = append(restA, p)
 			}
-			lanes = append(lanes, ovLane{laneName[pos], x.ChampionName, y.ChampionName, itemValue(x, prices) - itemValue(y, prices)})
 		}
-	} else { // sem rotas (ARAM, partida personalizada): na ordem da lista
-		for i := 0; i < len(mine) && i < len(them); i++ {
-			lanes = append(lanes, ovLane{"", mine[i].ChampionName, them[i].ChampionName, itemValue(mine[i], prices) - itemValue(them[i], prices)})
+	}
+	for _, p := range them {
+		if !used[p] {
+			restB = append(restB, p)
 		}
+	}
+	for i := 0; i < len(restA) && i < len(restB); i++ {
+		lane := ""
+		if restA[i] == me {
+			lane = "Você"
+		}
+		row(lane, restA[i], restB[i])
 	}
 	return lanes, team, true
 }
