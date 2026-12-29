@@ -386,6 +386,7 @@ type overlayApp struct {
 	gameKey    string // muda a cada partida
 	scoutUser  int    // painel da partida nesta partida: 0 automático, 1 aberto, 2 minimizado
 	prices     map[int]int
+	vals       map[int]int // valor de cada item pro "Valor em itens" (0 = item inicial ou consumível)
 	items      map[int]ovItemInfo
 	invAt      map[int]time.Time // quando cada item entrou no seu inventário nesta partida
 	lastCore   string
@@ -890,7 +891,7 @@ func (o *overlayApp) step() time.Duration {
 	} else {
 		o.ensureGameData(d)
 		o.mu.Lock()
-		prices, avg, skills := o.prices, o.avg, o.skills
+		prices, vals, avg, skills := o.prices, o.vals, o.avg, o.skills
 		o.mu.Unlock()
 		if cfg.Metrics {
 			if m, ok := calcMetrics(d, prices, avg); ok {
@@ -898,7 +899,10 @@ func (o *overlayApp) step() time.Duration {
 			}
 		}
 		if cfg.Items && len(prices) > 0 {
-			if l, t, ok := calcItemDiff(d, prices); ok {
+			if len(vals) == 0 {
+				vals = prices
+			}
+			if l, t, ok := calcItemDiff(d, vals); ok {
 				f.Lanes, f.TeamDiff, f.HasItems = l, t, true
 			}
 		}
@@ -1061,22 +1065,32 @@ func (o *overlayApp) ensureGameData(d *ldAll) {
 					IconPath         string   `json:"iconPath"`
 				}
 				if _, err := c.do("GET", "/lol-game-data/assets/v1/items.json", nil, &items); err == nil {
-					p := map[int]int{}
+					p, vals := map[int]int{}, map[int]int{}
 					info := map[int]ovItemInfo{}
 					for _, it := range items {
 						p[it.ID] = it.PriceTotal
-						boots := false
+						boots, consum := false, false
 						for _, cat := range it.Categories {
-							if cat == "Boots" {
+							switch cat {
+							case "Boots":
 								boots = true
+							case "Consumable", "Trinket":
+								consum = true
 							}
 						}
+						// "Valor em itens": como a Blitz, não conta o que todo mundo compra com o ouro do começo
+						// (Doran, pet da selva, item de suporte, Ceifador), nem poções, sentinelas e amuletos
+						v := it.PriceTotal
+						if consum || (len(it.To) == 0 && it.PriceTotal <= 500 && !boots) {
+							v = 0
+						}
+						vals[it.ID] = v
 						store := it.InStore == nil || *it.InStore
 						info[it.ID] = ovItemInfo{Name: it.Name, Total: it.PriceTotal, From: it.From, To: it.To, Boots: boots, Icon: it.IconPath,
 							Final: len(it.To) == 0 && store && it.RequiredChampion == "" && it.RequiredAlly == "" && it.ID < 100000}
 					}
 					o.mu.Lock()
-					o.prices, o.items = p, info
+					o.prices, o.vals, o.items = p, vals, info
 					o.mu.Unlock()
 				} else {
 					o.mu.Lock()
