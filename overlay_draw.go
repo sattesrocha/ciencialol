@@ -955,26 +955,48 @@ func (c *ovCanvas) drawStats(x, top, w, bottom int, p ovPlayer) {
 	}
 }
 
+// card no visual do app: fundo azul-escuro, faixa de título com um traço na cor do card
+var (
+	appBg    = color.NRGBA{11, 20, 36, 236}
+	appHead  = color.NRGBA{16, 30, 52, 255}
+	appLine  = color.NRGBA{43, 69, 105, 255}
+	appTile  = color.NRGBA{19, 34, 58, 255}
+	appTitle = color.NRGBA{240, 230, 210, 255}
+	appTeal  = color.NRGBA{10, 200, 185, 255}
+)
+
+func (c *ovCanvas) appCard(x, y, w, h, head int, title string, accent color.NRGBA) {
+	bw := math.Max(1, c.s)
+	c.box(x, y, w, h, 10*c.s, bw, appBg, appLine)
+	in := int(bw)
+	c.box(x+in, y+in, w-2*in, head-in, 9*c.s, 0, appHead, appHead)
+	c.box(x+in, y+head, w-2*in, in, 0, 0, appLine, appLine)
+	c.box(x+c.px(10), y+c.px(7), c.px(3), head-c.px(14), 1.5*c.s, 0, accent, accent)
+	c.text(x+c.px(19), y+head/2+c.px(4.5), title, 12.5, appTitle, true)
+}
+
 func (c *ovCanvas) drawMetrics(f ovFrame) {
 	m := f.Metrics
-	w := c.px(200)
+	w := c.px(236)
 	x, y := f.W-w-c.px(16), int(0.065*float64(f.H))
-	type row struct {
+	type tile struct {
 		label, val string
 		cur, avg   float64
 		avgTxt     string
-	}
-	rows := []row{
-		{"Farm/min", fmtDec(m.CSMin, 1), m.CSMin, m.AvgCS, fmtDec(m.AvgCS, 1)},
-		{"Ouro/min", fmtDec(m.GoldMin, 0), m.GoldMin, m.AvgGold, fmtDec(m.AvgGold, 0)},
-		{"Visão/min", fmtDec(m.VisMin, 1), m.VisMin, m.AvgVis, fmtDec(m.AvgVis, 1)},
 	}
 	kp := "—"
 	if m.KP >= 0 {
 		kp = fmt.Sprintf("%.0f%%", m.KP)
 	}
-	head, lh, pad := c.px(26), c.px(18), c.px(10)
-	h := head + lh*(len(rows)+1) + c.px(6)
+	tiles := []tile{
+		{"Farm/min", fmtDec(m.CSMin, 1), m.CSMin, m.AvgCS, fmtDec(m.AvgCS, 1)},
+		{"Ouro/min", fmtDec(m.GoldMin, 0), m.GoldMin, m.AvgGold, fmtDec(m.AvgGold, 0)},
+		{"Visão/min", fmtDec(m.VisMin, 1), m.VisMin, m.AvgVis, fmtDec(m.AvgVis, 1)},
+		{"Part. abates", kp, 0, 0, ""},
+	}
+	head, pad, gap := c.px(30), c.px(10), c.px(6)
+	th := c.px(52)
+	h := head + pad + 2*th + gap + pad
 	note := ""
 	switch m.AvgFrom {
 	case "com o campeão":
@@ -986,66 +1008,68 @@ func (c *ovCanvas) drawMetrics(f ovFrame) {
 		h += c.px(14)
 	}
 	x, y = c.place(f, "metrics", x, y, w, h)
-	c.panel(x, y, w, h, head)
+	c.appCard(x, y, w, h, head, "Desempenho", appTeal)
 	defer func() { c.hits = append(c.hits, ovHit{image.Rect(x, y, x+w, y+head), "drag:metrics"}) }()
 	mm := int(m.Min)
-	c.text(x+pad, y+c.px(17.5), "Desempenho", 12, ovGold, true)
 	bs := c.px(16)
 	c.button(x+w-pad-bs+c.px(4), y+(head-bs)/2, bs, "–", "min:metrics")
-	c.textRight(x+w-pad-bs-c.px(4), y+c.px(17.5), fmt.Sprintf("%d:%02d", mm, int((m.Min-float64(mm))*60)), 11, ovDim, false)
-	yy := y + head + lh - c.px(3)
-	valX := x + c.px(80)
-	for _, r := range rows {
-		c.text(x+pad, yy, r.label, 11.5, ovBody, false)
+	c.textRight(x+w-pad-bs-c.px(4), y+head/2+c.px(4.5), fmt.Sprintf("%d:%02d", mm, int((m.Min-float64(mm))*60)), 11, ovDim, false)
+	tw := (w - 2*pad - gap) / 2
+	for i, t := range tiles {
+		tx := x + pad + (i%2)*(tw+gap)
+		ty := y + head + pad + (i/2)*(th+gap)
+		c.box(tx, ty, tw, th, 7*c.s, 0, appTile, appTile)
+		c.text(tx+c.px(9), ty+c.px(16), t.label, 10.5, ovDim, false)
 		col := ovTitle
-		if r.avg > 0 {
-			if r.cur >= r.avg {
+		if t.avg > 0 {
+			col = ovRed
+			if t.cur >= t.avg {
 				col = ovGreen
-			} else {
-				col = ovRed
 			}
-			c.textRight(x+w-pad, yy, "méd. "+r.avgTxt, 10.5, ovDim, false)
+			c.textRight(tx+tw-c.px(9), ty+c.px(41), "méd. "+t.avgTxt, 10, ovDim, false)
 		}
-		c.text(valX, yy, r.val, 12.5, col, true)
-		yy += lh
+		c.text(tx+c.px(9), ty+c.px(42), t.val, 18, col, true)
 	}
-	c.text(x+pad, yy, "Part. abates", 11.5, ovBody, false)
-	c.text(valX, yy, kp, 12.5, ovTitle, true)
 	if note != "" {
-		c.text(x+pad, yy+c.px(15), note, 10, ovDim, false)
+		c.text(x+pad, y+h-c.px(9), note, 10, ovDim, false)
 	}
 }
 
 func (c *ovCanvas) drawItems(f ovFrame) {
-	w := c.px(238)
+	w := c.px(262)
 	x, y := c.px(16), int(0.065*float64(f.H))
-	head, lh, pad := c.px(26), c.px(18), c.px(10)
-	h := head + lh*(len(f.Lanes)+1) + c.px(10)
+	head, lh, pad := c.px(30), c.px(24), c.px(10)
+	h := head + pad + lh*len(f.Lanes) + c.px(6) + c.px(34) + pad
 	x, y = c.place(f, "items", x, y, w, h)
-	c.panel(x, y, w, h, head)
+	c.appCard(x, y, w, h, head, "Valor em itens", ovGold)
 	defer func() { c.hits = append(c.hits, ovHit{image.Rect(x, y, x+w, y+head), "drag:items"}) }()
-	c.text(x+pad, y+c.px(17.5), "Valor em itens", 12, ovGold, true)
 	bs := c.px(16)
 	c.button(x+w-pad-bs+c.px(4), y+(head-bs)/2, bs, "–", "min:items")
-	c.textRight(x+w-pad-bs-c.px(4), y+c.px(17.5), "você x rival", 10.5, ovDim, false)
-	yy := y + head + lh - c.px(3)
-	for _, l := range f.Lanes {
+	c.textRight(x+w-pad-bs-c.px(4), y+head/2+c.px(4), "você x rival", 10.5, ovDim, false)
+	yy := y + head + pad
+	for i, l := range f.Lanes {
+		if i%2 == 0 {
+			c.box(x+pad-c.px(4), yy, w-2*pad+c.px(8), lh, 5*c.s, 0, appTile, appTile)
+		}
+		by := yy + lh/2 + c.px(4)
 		xx := x + pad
 		if l.Lane != "" {
-			c.text(xx, yy, l.Lane, 10.5, ovDim, false)
-			xx += c.px(52)
+			c.text(xx, by, l.Lane, 10.5, ovDim, false)
+			xx += c.px(54)
 		}
-		names := c.fit(l.Mine+" x "+l.Them, 11.5, false, x+w-pad-c.px(50)-xx)
-		c.text(xx, yy, names, 11.5, ovBody, false)
-		c.textRight(x+w-pad, yy, fmtGold(l.Diff), 12, diffCol(l.Diff), true)
+		names := c.fit(l.Mine+" x "+l.Them, 11.5, false, x+w-pad-c.px(56)-xx)
+		c.text(xx, by, names, 11.5, ovBody, false)
+		c.textRight(x+w-pad, by, fmtGold(l.Diff), 12.5, diffCol(l.Diff), true)
 		yy += lh
 	}
-	sep := yy - lh + c.px(6)
-	line := color.NRGBA{70, 62, 45, 200}
-	c.box(x+pad, sep, w-2*pad, int(math.Max(1, c.s)), 0, 0, line, line)
-	yy += c.px(4)
-	c.text(x+pad, yy, "Time", 12, ovTitle, true)
-	c.textRight(x+w-pad, yy, fmtGold(f.TeamDiff), 12.5, diffCol(f.TeamDiff), true)
+	// total do time num bloco com a cor do resultado
+	yy += c.px(6)
+	dc := diffCol(f.TeamDiff)
+	tbg := color.NRGBA{dc.R / 6, dc.G / 6, dc.B / 6, 255}
+	tedge := color.NRGBA{dc.R / 2, dc.G / 2, dc.B / 2, 255}
+	c.box(x+pad, yy, w-2*pad, c.px(34), 7*c.s, math.Max(1, c.s), tbg, tedge)
+	c.text(x+pad+c.px(10), yy+c.px(22), "Time", 12.5, appTitle, true)
+	c.textRight(x+w-pad-c.px(10), yy+c.px(23), fmtGold(f.TeamDiff), 16, dc, true)
 }
 
 // mini barra de habilidades (Q W E R) com a que deve ser evoluída em destaque e os pontos de cada uma
