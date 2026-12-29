@@ -99,18 +99,30 @@ type relayIn struct {
 }
 
 type relayRun struct {
-	r       *remoteApp
-	k       relayKeys
-	mu      sync.Mutex
-	watch   time.Time // tem celular olhando até…
-	force   bool
-	seen    map[string]time.Time
-	last    []byte
-	lastDL  int64
-	lastPub time.Time
-	failLog bool
-	pausa   time.Time // o ntfy pediu calma (429): espera antes de tentar de novo
-	lastKey string    // fase + vez + partida encontrada (mudou = manda logo)
+	r             *remoteApp
+	k             relayKeys
+	mu            sync.Mutex
+	watch         time.Time // tem celular olhando até…
+	force         bool
+	seen          map[string]time.Time
+	last          []byte
+	lastDL        int64
+	lastPub       time.Time
+	failLog       bool
+	pausa         time.Time // o ntfy pediu calma (429): espera antes de tentar de novo
+	lastKey       string    // fase + vez + partida encontrada (mudou = manda logo)
+	failLogListen bool      // já avisou que a escuta caiu
+	noted         map[string]time.Time
+}
+
+func errOr(err error, resp *http.Response) string {
+	if err != nil {
+		return err.Error()
+	}
+	if resp != nil {
+		return resp.Status
+	}
+	return "?"
 }
 
 func (r *remoteApp) relayLoop(ctx context.Context) {
@@ -233,16 +245,25 @@ func (rr *relayRun) listen(ctx context.Context) {
 	backoff := 2 * time.Second
 	for ctx.Err() == nil {
 		n := rr.r.ntfyCfg()
-		req, _ := http.NewRequestWithContext(ctx, "GET", n.Server+"/"+rr.k.Up+"/json?since="+since, nil)
+		// cada conexão tem seu próprio cancelamento: se a conexão morre calada (roteador, 4G, PC que
+		// dormiu), o ntfy para de mandar o "keepalive" e a gente reconecta em vez de ficar surdo pra sempre
+		rctx, cancel := context.WithCancel(ctx)
+		req, _ := http.NewRequestWithContext(rctx, "GET", n.Server+"/"+rr.k.Up+"/json?since="+since, nil)
 		if n.Token != "" {
 			req.Header.Set("Authorization", "Bearer "+n.Token)
 		}
 		resp, err := stream.Do(req)
 		if err == nil && resp.StatusCode == 200 {
 			backoff = 2 * time.Second
+			if rr.failLogListen {
+				rr.failLogListen = false
+				diag("celular pelo 4G: conexão com a ponte de volta")
+			}
+			dog := time.AfterFunc(100*time.Second, cancel)
 			sc := bufio.NewScanner(resp.Body)
 			sc.Buffer(make([]byte, 64*1024), 64*1024)
 			for sc.Scan() {
+				dog.Reset(100 * time.Second)
 				var m struct {
 					ID      string `json:"id"`
 					Event   string `json:"event"`
@@ -258,10 +279,18 @@ func (rr *relayRun) listen(ctx context.Context) {
 					rr.handle(m.Message)
 				}
 			}
+			dog.Stop()
 			resp.Body.Close()
-		} else if resp != nil {
-			resp.Body.Close()
+		} else {
+			if resp != nil {
+				resp.Body.Close()
+			}
+			if !rr.failLogListen {
+				rr.failLogListen = true
+				diag("celular pelo 4G: sem conexão com a ponte (%v): tentando de novo", errOr(err, resp))
+			}
 		}
+		cancel()
 		select {
 		case <-ctx.Done():
 			return
@@ -276,6 +305,7 @@ func (rr *relayRun) listen(ctx context.Context) {
 func (rr *relayRun) handle(msg string) {
 	plain, err := rr.k.open(msg, "cel")
 	if err != nil {
+		rr.note("celular pelo 4G: chegou mensagem que não abre com a chave deste PC (link do celular antigo?)")
 		return // não é nosso (ou foi mexido): ignora
 	}
 	var in relayIn
@@ -284,6 +314,7 @@ func (rr *relayRun) handle(msg string) {
 	}
 	now := time.Now()
 	if d := now.UnixMilli() - in.TS; d > 120000 || d < -120000 {
+		rr.note(fmt.Sprintf("celular pelo 4G: pedido ignorado, relógio do celular e do PC com %d s de diferença", d/1000))
 		return // velho demais (ou relógio muito errado): não repete comando antigo
 	}
 	rr.mu.Lock()
@@ -301,6 +332,7 @@ func (rr *relayRun) handle(msg string) {
 	rr.force = true
 	rr.mu.Unlock()
 	if in.Cmd == "hello" {
+		rr.note("celular pelo 4G: celular conectou")
 		return
 	}
 	data, err := rr.r.relayCmd(in.Cmd, in.Body)
@@ -350,4 +382,19 @@ func (r *remoteApp) relayCmd(cmd string, body json.RawMessage) (any, error) {
 		return nil, errors.New("comando desconhecido")
 	}
 	return nil, nil
+}
+
+// anota no diagnóstico no máximo uma vez a cada 5 min por tipo de mensagem
+func (rr *relayRun) note(m string) {
+	rr.mu.Lock()
+	if rr.noted == nil {
+		rr.noted = map[string]time.Time{}
+	}
+	if time.Since(rr.noted[m]) < 5*time.Minute {
+		rr.mu.Unlock()
+		return
+	}
+	rr.noted[m] = time.Now()
+	rr.mu.Unlock()
+	diag("%s", m)
 }

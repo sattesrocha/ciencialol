@@ -921,8 +921,11 @@ func (r *remoteApp) startServer() error {
 	go r.addrLoop(ctx)
 	go r.relayLoop(ctx)
 	r.addLog("Controle pelo celular ligado na porta " + strconv.Itoa(port))
+	fwOnce.Do(func() { go func() { time.Sleep(5 * time.Second); firewallDiag() }() })
 	return nil
 }
+
+var fwOnce sync.Once
 
 func (r *remoteApp) stopServer() {
 	r.mu.Lock()
