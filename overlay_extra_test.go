@@ -289,3 +289,32 @@ func TestPanelsSideBySide(t *testing.T) {
 		t.Fatalf("não ficaram lado a lado: %v %v", a, b)
 	}
 }
+
+func TestBuffsMin(t *testing.T) {
+	tm := ovTimers{Dragon: 60, Grubs: -1, Herald: -1, Baron: 300, BaronBuff: 120, BaronUs: true, ElderBuff: 80}
+	img, hits, panels := renderOverlayHits(ovFrame{W: 1920, H: 1080, Timers: &tm})
+	ok := false
+	for _, h := range hits {
+		if h.Action == "min:buffs" {
+			ok = true
+		}
+	}
+	if !ok {
+		t.Fatal("sem botão de minimizar")
+	}
+	if p := os.Getenv("OVPNG"); p != "" {
+		f, _ := os.Create(p + "/buffs.png")
+		png.Encode(f, img.SubImage(panels["buffs"]))
+		f.Close()
+	}
+	_, hits, panels = renderOverlayHits(ovFrame{W: 1920, H: 1080, Timers: &tm, Min: map[string]bool{"buffs": true}})
+	ok = false
+	for _, h := range hits {
+		if h.Action == "max:buffs" {
+			ok = true
+		}
+	}
+	if !ok || panels["buffs"].Dy() > 200 {
+		t.Fatal("aba minimizada errada", panels["buffs"])
+	}
+}

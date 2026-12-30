@@ -872,8 +872,14 @@ func (c *ovCanvas) drawBuffs(f ovFrame) {
 			tag, tbg, tfg = "Seu time", color.NRGBA{23, 52, 4, 255}, color.NRGBA{192, 221, 151, 255}
 		}
 		tw := c.textW(tag, 10.5, true) + c.px(14)
-		c.box(x+w-pad-tw, cy+c.px(6), tw, c.px(17), 5*c.s, 0, tbg, tbg)
-		c.text(x+w-pad-tw+c.px(7), cy+c.px(18.5), tag, 10.5, tfg, true)
+		tr := x + w - pad // canto direito da etiqueta
+		if i == 0 {       // minimizar (vale pros dois cards)
+			bs := c.px(16)
+			c.button(x+w-pad-bs+c.px(4), cy+(head-bs)/2, bs, "–", "min:buffs")
+			tr -= bs + c.px(2)
+		}
+		c.box(tr-tw, cy+c.px(6), tw, c.px(17), 5*c.s, 0, tbg, tbg)
+		c.text(tr-tw+c.px(7), cy+c.px(18.5), tag, 10.5, tfg, true)
 		ty := cy + head + c.px(32)
 		nx := x + pad + c.text(x+pad, ty, fmtClock(b.left), 26, b.hi, true)
 		c.text(nx+c.px(8), ty, "de "+fmtClock(b.total), 11.5, b.lo, true)

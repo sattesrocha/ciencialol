@@ -344,7 +344,17 @@ func renderOverlayHits(f ovFrame) (*image.RGBA, []ovHit, map[string]image.Rectan
 		c.drawFoe(f)
 	}
 	if f.Timers != nil && (f.Timers.BaronBuff > 0 || f.Timers.ElderBuff > 0) && f.shows("buffs") {
-		c.drawBuffs(f)
+		if f.Min["buffs"] {
+			nm := "Buff do Barão"
+			if f.Timers.BaronBuff <= 0 {
+				nm = "Buff do Ancião"
+			} else if f.Timers.ElderBuff > 0 {
+				nm = "Buffs"
+			}
+			c.tab(f, "buffs", -1, f.W-c.px(18), int(0.45*float64(f.H)), nm)
+		} else {
+			c.drawBuffs(f)
+		}
 	}
 	if len(f.Players) > 0 && f.shows("scout") {
 		if f.ScoutOpen {
