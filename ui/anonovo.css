@@ -178,7 +178,7 @@ html.an .logo .flask{cursor:none}
 /* mapa de Copacabana (quebra-cabeça) */
 .an-mapa-btn{display:block;margin-top:6px;padding:5px 12px;border-radius:999px;border:1px solid rgba(243,201,105,.5);background:rgba(243,201,105,.12);color:#ffd36b;font:700 12px Inter,sans-serif;cursor:pointer}
 html.an2 .an-mapa-btn{color:#8a6418}
-.an-mapa{width:min(440px,92vw)}
+.an-mapa{width:min(600px,94vw)}
 .an-mapa-t{font-family:Cinzel,Georgia,serif;font-weight:900;font-size:26px;color:#ffd36b;letter-spacing:2px}
 html.an2 .an-mapa-t{color:#8a6418}
 .an-mapa-s{color:var(--muted);font-size:13px;margin:6px 0 14px}
@@ -192,3 +192,15 @@ html.an2 .an-mapa-t{color:#8a6418}
 .an-mapa-m{margin-top:10px;color:var(--muted);font-size:12.5px}
 .an-mapa-dica{color:#ffd36b;font-weight:700;font-size:13px;text-align:left}
 html.an2 .an-mapa-dica{color:#8a6418}
+.an-mapa-area{display:flex;gap:16px;align-items:flex-start;justify-content:center}
+.an-mapa-ref{display:flex;flex-direction:column;gap:8px;align-items:center;font-size:12px;color:var(--muted);width:150px}
+.an-ref{width:140px;height:140px;border-radius:8px;border:1px solid rgba(243,201,105,.6);background-image:var(--img);background-size:cover}
+.an-mapa-ref label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.an-mapa-mix{padding:6px 10px;border-radius:999px;border:1px solid rgba(243,201,105,.5);background:rgba(243,201,105,.1);color:#ffd36b;font:700 12px Inter,sans-serif;cursor:pointer}
+.an-board button{position:relative}
+.an-board button em{display:none;position:absolute;left:6px;top:4px;font:800 14px Inter,sans-serif;font-style:normal;color:#fff;text-shadow:0 1px 3px #000,0 0 6px #000}
+.an-board.num button em{display:block}
+.an-board button.certa{box-shadow:inset 0 0 0 2px rgba(47,211,138,.55)}
+.an-board.feito button{box-shadow:none}
+.an-board.feito button em{display:none}
+@media (max-width:640px){.an-mapa-area{flex-direction:column;align-items:center}}

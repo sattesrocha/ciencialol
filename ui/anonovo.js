@@ -366,32 +366,40 @@
     [[70,70,"#ffd36b"],[290,60,"#ff5fae"],[190,40,"#8fd3ff"]].forEach(([x,y,cor])=>{ c.strokeStyle=cor; c.lineWidth=2; for(let k=0;k<24;k++){ const a=k/24*6.283; c.beginPath(); c.moveTo(x+Math.cos(a)*8,y+Math.sin(a)*8); c.lineTo(x+Math.cos(a)*30,y+Math.sin(a)*30); c.stroke(); } });
     let x=0; while(x<N){ const w=rnd(18,40), h=rnd(30,90); c.fillStyle="#080a26"; c.fillRect(x,N*.63-h,w,h); c.fillStyle="#ffd98a"; for(let wy=N*.63-h+6; wy<N*.63-6; wy+=9) for(let wx=x+4; wx<x+w-4; wx+=7) if(Math.random()<.35) c.fillRect(wx,wy,3,4); x+=w+2; }
     c.fillStyle="rgba(255,211,107,.18)"; for(let y=N*.66;y<N;y+=6) c.fillRect(rnd(40,N-120),y,rnd(40,120),1.5);
-    // as coordenadas
-    c.fillStyle="rgba(5,6,26,.78)"; c.beginPath(); c.roundRect(40,108,280,150,16); c.fill(); c.strokeStyle="#f3c969"; c.lineWidth=2; c.stroke();
-    c.fillStyle="#f3c969"; c.textAlign="center"; c.font="700 15px Inter, sans-serif"; c.fillText("COORDENADAS PRA COPACABANA",180,132);
-    c.font="900 34px Inter, sans-serif"; c.fillStyle="#fff4dc"; c.fillText("↑  ↑  ↓  ↓",180,174); c.fillText("←  →  ←  →",180,212); c.fillStyle="#ffd36b"; c.fillText("B  A",180,248);
-    return cv.toDataURL();
+    // as coordenadas (a miniatura de referência mostra o quadro com "?": a resposta só aparece montando)
+    const quadro = (ctx, linhas) => { ctx.fillStyle="rgba(5,6,26,.78)"; ctx.beginPath(); ctx.roundRect(40,108,280,150,16); ctx.fill(); ctx.strokeStyle="#f3c969"; ctx.lineWidth=2; ctx.stroke();
+      ctx.fillStyle="#f3c969"; ctx.textAlign="center"; ctx.font="700 15px Inter, sans-serif"; ctx.fillText("COORDENADAS PRA COPACABANA",180,132);
+      ctx.font="900 34px Inter, sans-serif"; ctx.fillStyle="#fff4dc"; ctx.fillText(linhas[0],180,174); ctx.fillText(linhas[1],180,212); ctx.fillStyle="#ffd36b"; ctx.fillText(linhas[2],180,248); };
+    const ref=document.createElement("canvas"); ref.width=ref.height=N; ref.getContext("2d").drawImage(cv,0,0);
+    quadro(c, ["↑  ↑  ↓  ↓","←  →  ←  →","B  A"]); quadro(ref.getContext("2d"), ["?  ?  ?  ?","?  ?  ?  ?","?  ?"]);
+    return { img: cv.toDataURL(), ref: ref.toDataURL() };
   }
   function mapa(){
     if(document.getElementById("anMapa")) return;
-    const img=desenhoMapa(), T=3;
+    const { img, ref } = desenhoMapa(), T=3;
     let pos=[...Array(T*T).keys()]; // pos[i] = peça que está no lugar i (8 = vazio)
     const vazio=()=>pos.indexOf(T*T-1);
     const viz=i=>{ const r=Math.floor(i/T), c=i%T, v=[]; if(r>0)v.push(i-T); if(r<T-1)v.push(i+T); if(c>0)v.push(i-1); if(c<T-1)v.push(i+1); return v; };
-    let ant=-1; for(let k=0;k<160;k++){ const e=vazio(), op=viz(e).filter(x=>x!==ant); const m=op[Math.floor(Math.random()*op.length)]; [pos[e],pos[m]]=[pos[m],pos[e]]; ant=e; }
+    // embaralha pouco: dá pra montar em poucos minutos
+    let ant=-1; for(let k=0;k<22;k++){ const e=vazio(), op=viz(e).filter(x=>x!==ant); const m=op[Math.floor(Math.random()*op.length)]; [pos[e],pos[m]]=[pos[m],pos[e]]; ant=e; }
     if(pos.every((p,i)=>p===i)){ const e=vazio(), m=viz(e)[0]; [pos[e],pos[m]]=[pos[m],pos[e]]; }
     const el=mk(`<div class="an-pop-bg" id="anMapa" role="dialog" aria-label="Mapa de Copacabana"><div class="an-pop-card an-mapa">
       <div class="an-mapa-t">🗺️ Mapa de Copacabana</div><div class="an-mapa-s">Monte o mapa pra descobrir as coordenadas. Clique numa peça do lado do espaço vazio pra mover.</div>
-      <div class="an-board" style="--img:url(${img})"></div><div class="an-mapa-m">Movimentos: <b>0</b></div>
+      <div class="an-mapa-area"><div class="an-board" style="--img:url(${img})"></div>
+        <div class="an-mapa-ref"><span>Como fica</span><div class="an-ref" style="--img:url(${ref})"></div><label><input type="checkbox" id="anNum"> Números nas peças</label><button class="an-mapa-mix" id="anMix">🔀 Embaralhar de novo</button></div></div>
+      <div class="an-mapa-m">Movimentos: <b>0</b></div>
       <div class="an-pop-foot"><span class="an-mapa-dica"></span><button class="btn gold" id="anMapaOk">Fechar</button></div></div></div>`);
     document.body.appendChild(el); requestAnimationFrame(()=>el.classList.add("on"));
     const board=el.querySelector(".an-board"); let mov=0, feito=false;
-    const draw=()=>{ board.innerHTML=pos.map((p,i)=>p===T*T-1 && !feito ? `<i class="vz"></i>` : `<button data-i="${i}" style="background-position:${(p%T)*50}% ${Math.floor(p/T)*50}%" aria-label="peça"></button>`).join(""); el.querySelector(".an-mapa-m b").textContent=mov; };
+    const draw=()=>{ board.innerHTML=pos.map((p,i)=>p===T*T-1 && !feito ? `<i class="vz"></i>` : `<button data-i="${i}" class="${p===i?"certa":""}" style="background-position:${(p%T)*50}% ${Math.floor(p/T)*50}%" aria-label="peça ${p+1}"><em>${p+1}</em></button>`).join(""); el.querySelector(".an-mapa-m b").textContent=mov; };
+    el.querySelector("#anNum").onchange=e=>board.classList.toggle("num", e.target.checked);
+    el.querySelector("#anMix").onclick=()=>{ if(feito) return; let a=-1; for(let k=0;k<22;k++){ const e=vazio(), op=viz(e).filter(x=>x!==a); const m=op[Math.floor(Math.random()*op.length)]; [pos[e],pos[m]]=[pos[m],pos[e]]; a=e; } mov=0; draw(); };
     board.onclick=e=>{ const b=e.target.closest("button[data-i]"); if(!b || feito) return; const i=+b.dataset.i, v=vazio(); if(!viz(v).includes(i)) return;
       [pos[v],pos[i]]=[pos[i],pos[v]]; mov++;
       if(pos.every((p,k)=>p===k)){ feito=true; board.classList.add("feito"); el.querySelector(".an-mapa-dica").textContent="Agora digite as coordenadas no teclado, na tela do app."; confete(innerWidth/2, innerHeight/2, 50); }
       draw(); };
     const fechar=()=>{ el.classList.add("out"); setTimeout(()=>el.remove(), 350); };
+    // os quadros do mapa vazio ficam com a peça faltando, então mostra o espaço vazio no fim
     el.querySelector("#anMapaOk").onclick=fechar; el.onclick=e=>{ if(e.target===el) fechar(); };
     draw();
   }
