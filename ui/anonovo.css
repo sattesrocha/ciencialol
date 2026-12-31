@@ -1,0 +1,140 @@
+/* 🎆 Tema de Ano Novo (ativo quando <html> tem a classe "an"; "an2" = réveillon de branco) */
+.antoggle{display:flex;align-items:center;gap:8px;width:100%;margin:0 0 8px;padding:8px 10px;border-radius:11px;border:1px solid var(--line2);background:var(--panel);color:var(--muted);font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit}
+.antoggle span{font-size:15px;filter:grayscale(1);transition:.2s}
+.antoggle .sw{margin-left:auto;width:30px;height:17px;border-radius:9px;background:var(--line2);position:relative;transition:.2s}
+.antoggle .sw:after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#cbd0e8;transition:.2s}
+.antoggle.on{color:#fff4dc;border-color:#8a6418;background:linear-gradient(90deg,rgba(243,201,105,.18),rgba(255,95,174,.10))}
+.antoggle.on span{filter:none;animation:anBob 2.4s ease-in-out infinite}
+.antoggle.on .sw{background:linear-gradient(90deg,#b8860b,#f3c969)}
+.antoggle.on .sw:after{left:15px;background:#fff4dc}
+@keyframes anBob{50%{transform:translateY(-2px) scale(1.12)}}
+
+html.an body{background:
+  radial-gradient(1100px 600px at 70% -10%, rgba(120,110,255,.16), transparent 60%),
+  radial-gradient(900px 500px at 10% 110%, rgba(243,201,105,.10), transparent 60%),
+  linear-gradient(180deg,#03031a 0%,#070829 60%,#0d0f3a 100%)}
+html.an2 body{background:
+  radial-gradient(1000px 600px at 75% -10%, rgba(243,201,105,.30), transparent 60%),
+  radial-gradient(900px 500px at 0% 110%, rgba(232,111,154,.12), transparent 60%),
+  linear-gradient(180deg,#fffaf0 0%,#f8f1e2 60%,#efe3c9 100%)}
+html.an .app{position:relative;z-index:1}
+html.an .side{background:linear-gradient(180deg,rgba(9,10,40,.93),rgba(4,4,22,.95));position:relative;overflow:hidden}
+html.an2 .side{background:linear-gradient(180deg,rgba(255,255,255,.94),rgba(248,242,228,.96))}
+html.an .main{background:transparent}
+
+/* céu, cidade e mar */
+#anbg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.an-glow{position:absolute;left:0;right:0;bottom:0;height:45vh;background:radial-gradient(80% 60% at 50% 100%,rgba(255,180,90,.20),transparent 70%)}
+#anbg.v2 .an-glow{background:radial-gradient(80% 60% at 50% 100%,rgba(212,165,55,.22),transparent 70%)}
+.an-stars i{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff;box-shadow:0 0 6px rgba(255,255,255,.9);animation:anTw 3.6s ease-in-out infinite}
+@keyframes anTw{0%,100%{opacity:.15}50%{opacity:.95}}
+.an-city{position:absolute;left:0;right:0;bottom:6vh;width:100%;height:19vh;opacity:.8}
+.an-win{fill:#ffd98a;opacity:.75;animation:anWin 9s steps(1) infinite}
+#anbg.v2 .an-win{fill:#c9952b;opacity:.45}
+@keyframes anWin{0%,100%{opacity:.75}40%{opacity:.25}70%{opacity:.85}}
+.an-sea{position:absolute;left:0;right:0;bottom:0;height:6vh;background:linear-gradient(180deg,#0a0c34,#05061c);box-shadow:inset 0 2px 0 rgba(255,211,107,.25)}
+.an-sea:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(180deg,transparent 0 5px,rgba(255,211,107,.07) 5px 6px),radial-gradient(40% 100% at 50% 0%,rgba(255,180,90,.25),transparent 70%);animation:anSea 7s linear infinite}
+#anbg.v2 .an-sea{background:linear-gradient(180deg,#bfd8e6,#a6c6d8);box-shadow:inset 0 2px 0 rgba(255,255,255,.8)}
+#anbg.v2 .an-sea:after{background:repeating-linear-gradient(180deg,transparent 0 5px,rgba(255,255,255,.35) 5px 6px)}
+@keyframes anSea{to{background-position:0 12px,0 0}}
+#anfw{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none}
+
+/* serpentinas penduradas no alto */
+#anserp{position:fixed;top:-10px;right:0;height:120px;z-index:56;pointer-events:none;overflow:hidden}
+#anserp svg{position:absolute;top:0;width:22px;height:90px;transform-origin:50% 0;animation:anSerp 5s ease-in-out infinite;opacity:.9}
+@keyframes anSerp{50%{transform:rotate(6deg) translateY(3px)}}
+
+/* início: 2027 dourado e contagem */
+.an-hero{position:relative;z-index:1;margin:-6px 0 10px;text-align:center}
+.an-year{font-family:Cinzel,Georgia,serif;font-weight:900;font-size:64px;line-height:1.1;letter-spacing:10px;filter:drop-shadow(0 0 18px rgba(243,201,105,.45))}
+.an-year span{display:inline-block;animation:anYear 3.2s ease-in-out infinite;
+  background:linear-gradient(180deg,#fff6dc 0%,#f3c969 45%,#b8860b 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+@keyframes anYear{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+html.an2 .an-year{filter:drop-shadow(0 4px 12px rgba(184,134,11,.30))}
+html.an2 .an-year span{background:linear-gradient(180deg,#e8c062 0%,#b8860b 55%,#7a5600 100%);-webkit-background-clip:text;background-clip:text}
+.an-count{margin-top:10px;display:inline-flex;gap:8px;align-items:baseline;padding:8px 18px;border-radius:999px;border:1px solid rgba(243,201,105,.45);background:rgba(243,201,105,.08);color:var(--text);font-size:14px}
+.an-count b{color:#ffd36b;font-variant-numeric:tabular-nums;font-size:16px}
+html.an2 .an-count b{color:#9c6f14}
+.an-count .an-lbl{color:var(--muted)}
+.an-pill{position:relative;z-index:1;display:inline-block;margin-left:8px;font-size:11.5px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#fff4dc;border:1px solid #8a6418;background:linear-gradient(90deg,rgba(243,201,105,.20),rgba(255,95,174,.12));padding:6px 13px;border-radius:999px;box-shadow:0 0 18px rgba(243,201,105,.25)}
+html.an2 .an-pill{color:#7a5600;border-color:#d6b25e;background:linear-gradient(90deg,rgba(243,201,105,.35),rgba(232,111,154,.12))}
+
+/* taça pendurada no menu */
+.an-hang{position:absolute;right:10px;top:0;z-index:3;cursor:pointer;transform-origin:50% 0;animation:anSwing 4.2s ease-in-out infinite}
+.an-hang .an-thread{position:absolute;left:50%;top:0;width:1px;height:52px;background:linear-gradient(rgba(243,201,105,.15),rgba(243,201,105,.8))}
+.an-hang span{display:block;margin-top:50px;font-size:22px;filter:drop-shadow(0 4px 10px rgba(243,201,105,.5))}
+.an-hang.spin span{animation:anSpin .9s ease}
+@keyframes anSwing{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+@keyframes anSpin{to{transform:rotate(360deg) scale(1.1)}}
+
+/* efeitos */
+.an-pop{position:fixed;z-index:300;pointer-events:none;font-size:22px;transform:translate(-50%,-50%);animation:anPop 1.6s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes anPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}15%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(var(--rot)) scale(1)}}
+.an-conf{position:fixed;z-index:300;pointer-events:none;width:8px;height:12px;border-radius:2px;transform:translate(-50%,-50%);animation:anConf 2s cubic-bezier(.15,.6,.35,1) forwards}
+@keyframes anConf{0%{opacity:1}70%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy) + 260px)) rotate(var(--rot))}}
+
+@media (prefers-reduced-motion: reduce){ #anfw, #anserp{display:none} }
+html.an2 .antoggle.on{color:#7a5600;border-color:#d6b25e}
+html.an2 .hero-title{background:linear-gradient(180deg,#e2b855 0%,#a87810 60%,#6e4d00 100%)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important}
+/* céu acendendo com a cor dos fogos */
+.an-sky{position:absolute;inset:0;background:radial-gradient(120% 70% at 50% 30%,var(--fc,#ffd36b),transparent 70%);opacity:0}
+.an-sky.go{animation:anSky .9s ease-out}
+@keyframes anSky{0%{opacity:.14}100%{opacity:0}}
+#anbg.v2 .an-sky.go{animation-name:anSky2}
+@keyframes anSky2{0%{opacity:.08}100%{opacity:0}}
+#anbg.v2 .an-sea{background:linear-gradient(180deg,#e2c88e,#c9a862);box-shadow:inset 0 2px 0 rgba(255,248,225,.8)}
+#anbg.v2 .an-sea:after{background:repeating-linear-gradient(180deg,transparent 0 5px,rgba(255,248,225,.35) 5px 6px)}
+#anbg.v2 .an-win{fill:#a87810;opacity:.5}
+html.an2 body{background:
+  radial-gradient(1000px 600px at 75% -10%, rgba(255,226,150,.55), transparent 60%),
+  radial-gradient(900px 500px at 0% 110%, rgba(232,140,90,.14), transparent 60%),
+  linear-gradient(180deg,#f3e3bd 0%,#ecd6a6 60%,#e2c68c 100%)!important}
+html.an2 .side{background:linear-gradient(180deg,rgba(247,234,206,.95),rgba(238,218,176,.96))!important}
+html.an2 .hero-logo{filter:drop-shadow(0 10px 30px rgba(156,111,20,.35))}
+
+/* pop-up de Feliz Ano Novo */
+.an-pop-bg{position:fixed;inset:0;z-index:160;display:flex;align-items:center;justify-content:center;background:rgba(2,2,10,.55);backdrop-filter:blur(4px);opacity:0;transition:opacity .35s}
+html.an2 .an-pop-bg{background:rgba(120,90,30,.25)}
+.an-pop-bg.on{opacity:1}.an-pop-bg.out{opacity:0}
+.an-pop-card{position:relative;width:min(600px,92vw);max-height:88vh;overflow:auto;padding:28px 32px 20px;border-radius:22px;text-align:center;
+  background:linear-gradient(180deg,#151735 0%,#0b0c22 100%);border:2px solid #f3c969;box-shadow:0 0 0 6px rgba(243,201,105,.12),0 30px 80px rgba(0,0,0,.6),0 0 60px rgba(243,201,105,.25);transform:scale(.92);transition:transform .35s cubic-bezier(.2,1.4,.4,1)}
+html.an2 .an-pop-card{background:linear-gradient(180deg,#fbf1da,#f1deb2);border-color:#b8860b;box-shadow:0 0 0 6px rgba(184,134,11,.15),0 30px 80px rgba(90,60,10,.35)}
+.an-pop-bg.on .an-pop-card{transform:scale(1)}
+.an-pop-title{font-family:Cinzel,Georgia,serif;font-weight:900;font-size:50px;letter-spacing:6px;line-height:1.1;background:linear-gradient(180deg,#fff6dc 0%,#f3c969 50%,#b8860b 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 16px rgba(243,201,105,.45))}
+html.an2 .an-pop-title{background:linear-gradient(180deg,#d9ae4a,#8a6418);-webkit-background-clip:text;background-clip:text}
+.an-pop-sub{color:#eef0fa;font-weight:600;margin:6px 0 16px}
+html.an2 .an-pop-sub,html.an2 .an-pop-geral,html.an2 .an-pop-foot{color:#3b2c14}
+.an-msgs{display:grid;gap:10px;text-align:left}
+.an-msg{padding:12px 16px;border-radius:14px;background:rgba(243,201,105,.08);border:1px solid rgba(243,201,105,.35)}
+html.an2 .an-msg{background:rgba(255,255,255,.55);border-color:rgba(156,111,20,.35)}
+.an-msg-nome{font-family:Cinzel,Georgia,serif;font-weight:800;font-size:17px;color:#ffd36b;letter-spacing:1px}
+html.an2 .an-msg-nome{color:#8a6418}
+.an-msg p{margin:4px 0 0;color:#e3e5f5;line-height:1.55}
+html.an2 .an-msg p{color:#3b2c14}
+.an-pop-geral{color:#d9dbee;margin:14px 0 4px}
+.an-pop-sign{color:#f3c969;font-weight:700;font-size:13px}
+html.an2 .an-pop-sign{color:#8a6418}
+.an-pop-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;color:#d9dbee;font-size:13px}
+.an-pop-foot label{display:flex;align-items:center;gap:7px;cursor:pointer}
+.an-pop-foot .btn{margin-left:auto;background:linear-gradient(180deg,#fff6dc,#f3c969);color:#3a2a10!important;text-shadow:none!important;border-color:#fff3c8}
+.an-pop-para{font-family:Cinzel,Georgia,serif;font-weight:800;font-size:20px;letter-spacing:1px;color:#ffd36b;margin:10px 0 0}
+html.an2 .an-pop-para{color:#8a6418}
+.an-pop-txt{font-size:16px;line-height:1.7;color:#e3e5f5;margin:10px 6px 12px}
+html.an2 .an-pop-txt{color:#3b2c14}
+.an-pop-sign{font-size:15px;margin-top:4px}
+/* surpresas */
+.an-toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);z-index:400;padding:12px 22px;border-radius:999px;background:#151735;color:#fff4dc;border:1px solid #f3c969;font-weight:700;box-shadow:0 10px 40px rgba(0,0,0,.5);animation:anToast 3.6s ease forwards}
+@keyframes anToast{0%{opacity:0;transform:translate(-50%,20px)}10%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+.an-rain{position:fixed;top:-50px;z-index:300;pointer-events:none;animation:anRain linear forwards}
+@keyframes anRain{to{transform:translateY(calc(100vh + 80px)) rotate(360deg)}}
+.an-wave{position:fixed;left:-30vw;bottom:0;width:30vw;height:16vh;z-index:300;pointer-events:none;border-radius:50% 50% 0 0;background:linear-gradient(180deg,rgba(143,211,255,.75),rgba(60,120,220,.55));box-shadow:0 -6px 0 rgba(255,255,255,.6);animation:anWave 2.6s ease-in-out forwards}
+@keyframes anWave{to{left:110vw}}
+.an-virada{position:fixed;inset:0;z-index:350;display:flex;align-items:center;justify-content:center;pointer-events:none;background:radial-gradient(circle,rgba(2,2,12,.35),transparent 70%);transition:opacity .6s}
+.an-virada.out{opacity:0}
+.an-virada b{font-family:Cinzel,Georgia,serif;font-weight:900;font-size:220px;line-height:1;background:linear-gradient(180deg,#fff6dc,#f3c969 50%,#b8860b);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 40px rgba(243,201,105,.6))}
+.an-virada b.pop{animation:anCnt .9s ease-out}
+@keyframes anCnt{0%{transform:scale(1.6);opacity:0}30%{opacity:1}100%{transform:scale(1);opacity:.9}}
+.an-virada b.feliz{font-size:110px;letter-spacing:8px;animation:anCnt 1.2s ease-out}
+/* controles de música e estilo do menu no dourado do Ano Novo */
+html.an .xmestilo button.on{background:linear-gradient(180deg,#f3c969,#b8860b)!important;color:#2a1c05!important;border-color:#f3c969!important}
+html.an .xmplayer,html.an .xmmusic{border-color:rgba(243,201,105,.45)!important}

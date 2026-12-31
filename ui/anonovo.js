@@ -1,0 +1,333 @@
+// 🎆 Tema de Ano Novo (esboço): céu de réveillon com fogos de artifício sobre a orla, contagem
+// regressiva pra meia-noite no início, "2027" dourado e efeitos de fogos, confete e champanhe.
+// Liga/desliga no botão "🎆 Ano Novo" do menu (desliga o Natal e o Halloween: um tema de cada vez).
+"use strict";
+(function(){
+  // esboço 1: noite de fogos (azul-meia-noite, dourado e prata)
+  const MAP = [
+    ["#070d1a","#020208"],["#0b1424","#05060f"],["#0f1b2e","#0b0c1c"],["#13223a","#111326"],
+    ["#1f3352","#22253f"],["#2b4569","#33375a"],["#c8aa6e","#f3c969"],["#f0e6d2","#fff4dc"],
+    ["#785a28","#8a6418"],["#0ac8b9","#8fd3ff"],["#0397ab","#4f8fd6"],["#dfe7f2","#eef0fa"],
+    ["#8a9bb4","#9da0bf"],["#5b6d88","#6b6e8f"],["#c9d4e4","#d9dbee"],["#b9c6da","#c6c8e2"],
+    ["#0c1729","#07081a"],["#7ff3e8","#c9ebff"],["#1d2f4b","#1c1f38"],
+    ["rgba(200,170,110,","rgba(243,201,105,"],["rgba(10,200,185,","rgba(143,211,255,"],
+    ["rgba(7,13,26,","rgba(2,2,8,"],["rgba(3,6,12,","rgba(1,1,5,"],["rgba(20,40,70,","rgba(28,30,58,"],
+    ["rgba(19,34,58,","rgba(17,19,38,"],["rgba(15,27,46,","rgba(11,12,28,"],["rgba(12,23,41,","rgba(7,8,26,"],
+  ];
+  // esboço 2: réveillon de branco (claro: branco, champanhe e dourado, como a roupa da virada)
+  const MAP2 = [
+    ["#070d1a","#efdcb4"],["#0b1424","#f4e6c6"],["#0f1b2e","#f9efd8"],["#13223a","#f2e2bf"],
+    ["#1f3352","#dcc18a"],["#2b4569","#c9a862"],["#c8aa6e","#9c6f14"],["#f0e6d2","#3a2a10"],
+    ["#785a28","#e2c88e"],["#0ac8b9","#b8860b"],["#0397ab","#8a6418"],["#dfe7f2","#3b2c14"],
+    ["#8a9bb4","#7d6538"],["#5b6d88","#8c7444"],["#c9d4e4","#4a3818"],["#b9c6da","#5a4622"],
+    ["#0c1729","#f7ead0"],["#7ff3e8","#c9952b"],["#1d2f4b","#ead6a8"],["#0a0f1c","#eed9ae"],["#0a1322","#f4e6c6"],
+    ["#9fb0c8","#6e5730"],["#2fd38a","#2e8f52"],["#e84057","#b83a35"],
+    ["rgba(200,170,110,","rgba(156,111,20,"],["rgba(10,200,185,","rgba(184,134,11,"],
+    ["rgba(7,13,26,","rgba(232,212,170,"],["rgba(3,6,12,","rgba(222,200,152,"],["rgba(20,40,70,","rgba(226,204,160,"],
+    ["rgba(19,34,58,","rgba(249,239,216,"],["rgba(15,27,46,","rgba(246,233,206,"],["rgba(12,23,41,","rgba(240,224,190,"],
+    ["rgba(255,255,255,.08)","rgba(90,60,10,.08)"],["rgba(255,255,255,.05)","rgba(90,60,10,.06)"],["rgba(255,255,255,.06)","rgba(90,60,10,.07)"],["rgba(255,255,255,.04)","rgba(90,60,10,.05)"],
+  ];
+  const AN = { on:false, orig:new Map(), els:[] };
+  { let v; try{ v=localStorage.getItem("anvar"); }catch(e){} AN.v2 = v==="2"; }
+  const swap = css => { let s=css; for(const [a,b] of (AN.v2?MAP2:MAP)) s=s.split(a).join(b).split(a.toUpperCase()).join(b); return s; };
+  const rnd = (a,b) => a + Math.random()*(b-a);
+  function styles(){ return [...document.querySelectorAll("style")].filter(s=>!s.dataset.hw); }
+  function add(el, parent){ (parent||document.body).appendChild(el); AN.els.push(el); return el; }
+  function mk(html){ const d=document.createElement("div"); d.innerHTML=html.trim(); return d.firstChild; }
+  const ANO = () => { const d=new Date(); return d.getMonth()===11 ? d.getFullYear()+1 : d.getFullYear(); };
+
+  // ---------- fogos de artifício (canvas; pausa com a janela minimizada) ----------
+  const CORES1 = ["#ffd36b","#fff4dc","#ff5fae","#8fd3ff","#b98cff","#ffffff","#ffb347"];
+  const CORES2 = ["#d4a537","#b8860b","#e86f9a","#5aa7e0","#9b6ed6","#e8b44a","#c6403f"];
+  const FW = { cv:null, c:null, w:0, h:0, rk:[], pt:[], raf:0, last:0, next:0, boost:0 };
+  function fwStart(){
+    const cv=add(mk(`<canvas id="anfw" aria-hidden="true"></canvas>`)); FW.cv=cv; FW.c=cv.getContext("2d");
+    const fit=()=>{ const d=Math.min(2, devicePixelRatio||1); FW.w=innerWidth; FW.h=innerHeight; cv.width=FW.w*d; cv.height=FW.h*d; FW.c.setTransform(d,0,0,d,0,0); };
+    fit(); FW.fit=fit; addEventListener("resize", fit);
+    FW.rk=[]; FW.pt=[]; FW.last=performance.now(); FW.next=600; FW.raf=requestAnimationFrame(fwTick);
+    for(let i=0;i<4;i++) setTimeout(()=>rocket(), 150+i*380);
+  }
+  function rocket(x, y){
+    const side=document.querySelector(".side"), L=side?side.getBoundingClientRect().width:0;
+    x = x ?? rnd(L+60, FW.w-60); const ty = y ?? rnd(FW.h*.10, FW.h*.42);
+    const cores = AN.v2 ? CORES2 : CORES1;
+    FW.rk.push({ x, y:FW.h+10, vx:rnd(-30,30), vy:-Math.sqrt(2*420*(FW.h+10-ty)), ty, cor:cores[Math.floor(Math.random()*cores.length)], cor2:cores[Math.floor(Math.random()*cores.length)], tr:[] });
+  }
+  function explode(r){
+    const n = 90 + Math.floor(Math.random()*60), tipo = Math.random();
+    for(let i=0;i<n;i++){
+      const a = (i/n)*Math.PI*2 + rnd(-.05,.05);
+      const sp = tipo<.35 ? rnd(170,200) : rnd(50,220); // anel ou peônia
+      FW.pt.push({ x:r.x, y:r.y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, life:0, max:rnd(1.1,1.9), cor: i%3===0 ? r.cor2 : r.cor, sz:rnd(1.6,2.8), glit: Math.random()<.25 });
+    }
+    flash = { x:r.x, y:r.y, t:0, cor:r.cor };
+    const sky=document.querySelector("#anbg .an-sky"); if(sky){ sky.style.setProperty("--fc", r.cor); sky.classList.remove("go"); void sky.offsetWidth; sky.classList.add("go"); }
+  }
+  let flash=null;
+  function fwTick(t){
+    if(!AN.on) return;
+    FW.raf=requestAnimationFrame(fwTick);
+    const dt=Math.min(.05,(t-FW.last)/1000); FW.last=t;
+    if(AN.minimized || document.hidden) return;
+    const c=FW.c; c.clearRect(0,0,FW.w,FW.h);
+    FW.next -= dt*1000*(1+FW.boost);
+    if(FW.next<=0){ rocket(); if(Math.random()<.35) setTimeout(()=>rocket(), 180); FW.next=rnd(900,2000); }
+    if(FW.boost>0) FW.boost=Math.max(0, FW.boost-dt*.5);
+    c.globalCompositeOperation = AN.v2 ? "source-over" : "lighter";
+    for(let i=FW.rk.length-1;i>=0;i--){ const r=FW.rk[i];
+      r.vy+=420*dt; r.x+=r.vx*dt; r.y+=r.vy*dt; r.tr.push([r.x,r.y]); if(r.tr.length>10) r.tr.shift();
+      c.strokeStyle=r.cor; c.lineWidth=2; c.globalAlpha=.8; c.beginPath(); r.tr.forEach(([x,y],k)=>k?c.lineTo(x,y):c.moveTo(x,y)); c.stroke();
+      if(r.vy>=-30 || r.y<=r.ty){ explode(r); FW.rk.splice(i,1); }
+    }
+    for(let i=FW.pt.length-1;i>=0;i--){ const p=FW.pt[i];
+      p.life+=dt; if(p.life>p.max){ FW.pt.splice(i,1); continue; }
+      const ox=p.x, oy=p.y;
+      p.vx*=Math.pow(.3,dt); p.vy=p.vy*Math.pow(.3,dt)+60*dt; p.x+=p.vx*dt; p.y+=p.vy*dt;
+      const k=1-p.life/p.max; c.globalAlpha = p.glit ? k*(Math.random()<.5?1:.25) : k;
+      // rastro curto (cara de fogos) + ponto brilhante na ponta
+      c.strokeStyle=p.cor; c.lineWidth=p.sz*(.5+k*.7); c.lineCap="round";
+      c.beginPath(); c.moveTo(ox-(p.x-ox)*3, oy-(p.y-oy)*3); c.lineTo(p.x,p.y); c.stroke();
+      c.fillStyle=p.cor; c.beginPath(); c.arc(p.x,p.y,p.sz*(.5+k*.6),0,6.283); c.fill();
+    }
+    if(flash){ flash.t+=dt; const k=1-flash.t/.5; if(k<=0) flash=null; else { c.globalAlpha=k*.3; const R=220, g=c.createRadialGradient(flash.x,flash.y,0,flash.x,flash.y,R); g.addColorStop(0,flash.cor); g.addColorStop(1,"transparent"); c.fillStyle=g; c.fillRect(flash.x-R,flash.y-R,2*R,2*R); } }
+    c.globalAlpha=1; c.globalCompositeOperation="source-over";
+  }
+  function fwStop(){ cancelAnimationFrame(FW.raf); if(FW.fit) removeEventListener("resize", FW.fit); FW.cv=null; }
+  AN.fogos = (n=4, x, y) => { for(let i=0;i<n;i++) setTimeout(()=>rocket(x!=null?x+rnd(-80,80):undefined, y), i*160); FW.boost=2; };
+
+  // ---------- orla da cidade (prédios com janelas acesas, mar refletindo os fogos) ----------
+  function orla(){
+    let b="", x=0; const cores = AN.v2 ? ["#d9bf86","#cfb173","#c4a464"] : ["#07081a","#0a0b22","#05061a"];
+    while(x<1600){ const w=rnd(34,90), h=rnd(60,220), cor=cores[Math.floor(Math.random()*3)];
+      b+=`<rect x="${x.toFixed(0)}" y="${(300-h).toFixed(0)}" width="${w.toFixed(0)}" height="${h.toFixed(0)}" fill="${cor}"/>`;
+      for(let wy=300-h+10; wy<290; wy+=14) for(let wx=x+6; wx<x+w-8; wx+=11) if(Math.random()<.32) b+=`<rect class="an-win" x="${wx.toFixed(0)}" y="${wy.toFixed(0)}" width="5" height="7" style="animation-delay:${rnd(0,9).toFixed(1)}s"/>`;
+      x+=w+rnd(2,10); }
+    return `<svg class="an-city" viewBox="0 0 1600 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${b}</svg><div class="an-sea"></div>`;
+  }
+
+  // ---------- contagem pra meia-noite ----------
+  let cdT=0;
+  function contagem(){
+    const el=document.getElementById("anCount"); if(!el){ return; }
+    const ano=ANO(), alvo=new Date(ano,0,1,0,0,0), ms=alvo-Date.now();
+    if(ms>0 && ms<86400000*2){
+      const h=Math.floor(ms/3600000), m=Math.floor(ms/60000)%60, s=Math.floor(ms/1000)%60;
+      el.innerHTML = `<span class="an-lbl">Faltam</span> <b>${h}h ${String(m).padStart(2,"0")}min ${String(s).padStart(2,"0")}s</b> <span class="an-lbl">pra ${ano}</span>`;
+      if(ms<10500 && !AN.virou){ AN.fogos(2); }
+    } else {
+      el.innerHTML = `<b>Feliz ${new Date().getFullYear()}!</b> <span class="an-lbl">🥂 Boas partidas e muitas ciências</span>`;
+      if(!AN.virou){ AN.virou=true; AN.fogos(10); }
+    }
+  }
+
+  function decorate(){
+    let stars=""; for(let i=0;i<90;i++) stars+=`<i style="left:${rnd(0,100).toFixed(1)}%;top:${rnd(0,60).toFixed(1)}%;animation-delay:${rnd(0,4).toFixed(2)}s;transform:scale(${rnd(.4,1.3).toFixed(2)})"></i>`;
+    add(mk(`<div id="anbg" class="${AN.v2?"v2":""}" aria-hidden="true"><div class="an-sky"></div><div class="an-glow"></div><div class="an-stars">${AN.v2?"":stars}</div>${orla()}</div>`));
+    fwStart();
+    // serpentinas no alto
+    const side=document.querySelector(".side"), left = side ? side.getBoundingClientRect().width : 0;
+    let serp=""; const sc=AN.v2?["#d4a537","#e86f9a","#5aa7e0","#c6403f"]:["#ffd36b","#ff5fae","#8fd3ff","#b98cff"];
+    for(let i=0;i<14;i++) serp+=`<svg viewBox="0 0 40 120" style="left:${(i*7.4+rnd(-1,1)).toFixed(1)}%;animation-delay:${rnd(0,3).toFixed(1)}s"><path d="M20 0C5 18 35 30 20 48S5 78 20 96 35 112 22 120" fill="none" stroke="${sc[i%4]}" stroke-width="4" stroke-linecap="round"/></svg>`;
+    const sp=add(mk(`<div id="anserp" aria-hidden="true">${serp}</div>`)); sp.style.left=left+"px";
+    // início: 2027 dourado com brilho e a contagem
+    const hl=document.querySelector(".hero-title");
+    if(hl) hl.insertAdjacentElement("afterend", add(mk(`<div class="an-hero"><div class="an-year">${[...String(ANO())].map((d,i)=>`<span style="animation-delay:${(i*.18).toFixed(2)}s">${d}</span>`).join("")}</div><div class="an-count" id="anCount"></div></div>`), hl.parentNode));
+    const ap=document.querySelector(".alpha-pill"); if(ap) ap.insertAdjacentElement("afterend", add(mk(`<span class="an-pill">🎆 Edição de Ano Novo</span>`), ap.parentNode));
+    const cdt=document.querySelector(".cd-tag"); if(cdt){ AN.orig.set("cdtag", cdt.textContent); cdt.textContent="CONTAGEM REGRESSIVA"; }
+    // taça de champanhe pendurada no menu
+    if(side) add(mk(`<div class="an-hang" title="Saúde! 🥂"><i class="an-thread"></i><span>🥂</span></div>`), side);
+    contagem(); cdT=setInterval(contagem, 1000);
+  }
+  function undecorate(){
+    fwStop(); clearInterval(cdT); AN.els.forEach(e=>e.remove()); AN.els=[];
+    const cdt=document.querySelector(".cd-tag"); if(cdt && AN.orig.has("cdtag")) cdt.textContent=AN.orig.get("cdtag");
+  }
+
+  AN.set = function(on){
+    on=!!on; if(on===AN.on) return;
+    if(on){ try{ if(window.XM && XM.on) XM.set(false); }catch(e){} try{ if(window.HW && HW.on) HW.set(false); }catch(e){} }
+    AN.on=on;
+    styles().forEach(s=>{ if(!AN.orig.has(s)) AN.orig.set(s, s.textContent); s.textContent = on ? swap(AN.orig.get(s)) : AN.orig.get(s); });
+    document.documentElement.classList.toggle("an", on);
+    document.documentElement.classList.toggle("an2", on && AN.v2);
+    on ? decorate() : undecorate();
+    const t=document.getElementById("anToggle"); if(t) t.classList.toggle("on", on);
+    AN.music.sync(); renderEstilo();
+  };
+  AN.esboco = n => { const was=AN.on; if(was) AN.set(false); AN.orig=new Map(); AN.v2 = n===2; try{ localStorage.setItem("anvar", String(n)); }catch(e){} try{ S.opts.anEstilo = n===2 ? "claro" : "noite"; save(); }catch(e){} if(was) AN.set(true); renderEstilo(); };
+  // escolha do estilo (embaixo no menu; só aparece com o Ano Novo ligado)
+  function renderEstilo(){
+    const b=document.getElementById("anEstilo"); if(!b) return;
+    b.style.display = AN.on ? "" : "none";
+    b.innerHTML = `<span>Estilo</span><button data-e="1" class="${AN.v2?"":"on"}">🎆 Noite</button><button data-e="2" class="${AN.v2?"on":""}">🥂 Claro</button>`;
+  }
+  function estiloBtn(){
+    const cr=document.querySelector(".credits"); if(!cr || document.getElementById("anEstilo")) return;
+    const b=mk(`<div class="xmestilo" id="anEstilo" title="Escolha o visual do tema de Ano Novo"></div>`);
+    cr.insertAdjacentElement("afterend", b);
+    b.onclick=e=>{ const x=e.target.closest("[data-e]"); if(!x) return; const n=+x.dataset.e; if((n===2)!==AN.v2) AN.esboco(n); };
+    renderEstilo();
+  }
+
+  // ---------- efeitos ----------
+  function burst(x, y, items, opts={}){
+    for(let i=0;i<items.length;i++){
+      const e=document.createElement("div"); e.className="an-pop "+(opts.cls||""); e.textContent=items[i];
+      const ang = opts.up ? (-Math.PI/2 + (Math.random()-.5)*1.7) : opts.down ? (Math.PI/2 + (Math.random()-.5)*1.2) : Math.random()*Math.PI*2, dist=(opts.dist||140)*(.6+Math.random()*.6);
+      e.style.left=x+"px"; e.style.top=y+"px";
+      e.style.setProperty("--dx", (Math.cos(ang)*dist).toFixed(0)+"px"); e.style.setProperty("--dy", (Math.sin(ang)*dist - (opts.lift||0)).toFixed(0)+"px");
+      e.style.setProperty("--rot", ((Math.random()-.5)*160).toFixed(0)+"deg"); e.style.animationDelay=(Math.random()*.12).toFixed(2)+"s";
+      document.body.appendChild(e); setTimeout(()=>e.remove(), 1900);
+    }
+  }
+  function confete(x, y, n=40){
+    const cores = AN.v2 ? CORES2 : CORES1;
+    for(let i=0;i<n;i++){ const e=document.createElement("i"); e.className="an-conf";
+      e.style.left=x+"px"; e.style.top=y+"px"; e.style.background=cores[i%cores.length];
+      const a=-Math.PI/2+(Math.random()-.5)*2.2, d=rnd(120,300);
+      e.style.setProperty("--dx",(Math.cos(a)*d).toFixed(0)+"px"); e.style.setProperty("--dy",(Math.sin(a)*d).toFixed(0)+"px"); e.style.setProperty("--rot",(rnd(-720,720)).toFixed(0)+"deg");
+      document.body.appendChild(e); setTimeout(()=>e.remove(), 2200); }
+  }
+  document.addEventListener("click", e=>{
+    if(!AN.on) return;
+    const d=e.target.closest("#drawBtn"); if(d && !d.disabled){ const r=d.getBoundingClientRect(); confete(r.left+r.width/2, r.top+r.height/2, 46); AN.fogos(5); return; }
+    const r=e.target.closest("[data-res]"); if(r && !r.classList.contains("on") && !r.closest(".locked")){
+      const b=r.getBoundingClientRect();
+      if(r.dataset.res==="w"){ burst(b.left+b.width/2, b.top+b.height/2, ["🥂","🍾","✨","🎆","⭐","🥂"], {up:true, dist:160}); confete(b.left+b.width/2, b.top, 30); }
+      else burst(b.left+b.width/2, b.top+b.height/2, ["🍇","🍇","🌊","🍇"], {down:true, dist:90});
+    }
+    if(e.target.closest(".an-hero") && !AN.segurou()){ const falta=new Date(ANO(),0,1)-Date.now(); if(falta>0 && falta<86400000*2) AN.efeito("an_naoeanonovo"); else AN.fogos(6); }
+    const h=e.target.closest(".an-hang"); if(h){ AN.efeito("an_naoeanonovo"); h.classList.remove("spin"); void h.offsetWidth; h.classList.add("spin"); const b=h.getBoundingClientRect(); burst(b.left+b.width/2, b.bottom-20, ["✨","🫧","✨","🫧"], {dist:70}); }
+  }, true);
+
+  // ---------- sons (snd/an_*.mp3) ----------
+  const mv = () => { try{ return S.opts.xmMusic ?? 40; }catch(e){ return 40; } };
+  const soundOn = () => { try{ return S.opts.sound!==false; }catch(e){ return true; } };
+  const master = () => { try{ return Math.pow((S.opts.vol??70)/100, 1.8); }catch(e){ return .5; } };
+  const nativo = () => typeof NSND!=="undefined" && NSND.ok && typeof nativeSound==="function";
+  const toca = (nome, vol, fim) => { let a; if(nativo()) a=nativeSound(nome, vol, false); else { a=new Audio("snd/"+nome+".mp3"); a.volume=vol; a.onended=fim; a.play().catch(()=>{}); } return a; };
+  const FAIXAS = [{n:"an_musica1", d:263.2},{n:"an_musica2", d:227.2}];
+  AN.faixas = FAIXAS.length;
+  // a música só existe na versão do grupo (os arquivos ficam fora da versão pública)
+  AN.has = { musica:false, efeito:false };
+  [["musica","an_musica1"],["efeito","an_naoeanonovo"]].forEach(([k,f])=>{ try{ fetch("snd/"+f+".mp3", {method:"HEAD"}).then(r=>{ AN.has[k]=r.ok; AN.music.sync(); }).catch(()=>{}); }catch(e){} });
+  const renderMus = () => { try{ if(window.XM && XM.renderMus) XM.renderMus(); }catch(e){} };
+  const ducks = new Set();
+  AN.music = { a:null, i:0, t:0,
+    vol(){ return (AN.minimized || ducks.size) ? 0 : Math.min(1, master()*mv()/100); },
+    want(){ return AN.on && AN.has.musica && soundOn() && mv()>0 && (typeof NSND==="undefined" || NSND.done || !window.sndReady); },
+    start(){ const f=FAIXAS[this.i]; clearTimeout(this.t); const a=toca(f.n, 0, ()=>{ if(this.a===a) this.go(1); }); this.a=a;
+      if(nativo()) this.t=setTimeout(()=>this.go(1), f.d*1000+300); this.ramp(this.vol(), 1500); },
+    stop(){ clearTimeout(this.t); const a=this.a; this.a=null; if(a) this.ramp(0, 500, ()=>{ try{ a.pause(); }catch(e){} }, a); },
+    go(d){ this.i=(this.i+d+FAIXAS.length)%FAIXAS.length; this.stop(); if(this.want()) this.start(); renderMus(); },
+    ramp(to, ms, done, a=this.a){ if(!a) return; clearInterval(a._ft); const from=+a.volume||0, t0=Date.now();
+      a._ft=setInterval(()=>{ const k=Math.min(1,(Date.now()-t0)/ms); try{ a.volume=from+(to-from)*k; }catch(e){} if(k>=1){ clearInterval(a._ft); done&&done(); } }, 60); },
+    sync(){ if(this.want()){ if(!this.a) this.start(); else this.ramp(this.vol(), 600); } else if(this.a) this.stop(); renderMus(); },
+  };
+  AN.duck = (on, why) => { on ? ducks.add(why) : ducks.delete(why); AN.music.sync(); };
+  AN.efeito = nome => { if(!soundOn() || AN._ef || !AN.has.efeito) return; AN._ef=true; AN.duck(true,"ef"); toca(nome, Math.min(1, master()*1.1)); setTimeout(()=>{ AN._ef=false; AN.duck(false,"ef"); }, 10200); };
+  const baseWin = window.__winState;
+  window.__winState = st => { AN.minimized = st==="min"; AN.music.sync(); if(baseWin) baseWin(st); };
+
+  // ---------- pop-up de Feliz Ano Novo (ao abrir o app, com opção de não mostrar mais) ----------
+  // mensagens especiais vêm da configuração privada (window.__ANMSG); sem ela, só a mensagem geral
+  AN.popup = (manual=false) => {
+    if(!AN.on || document.getElementById("anPop")) return;
+    const esc_ = t => String(t||"").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+    const msgs = Array.isArray(window.__ANMSG) ? window.__ANMSG : [];
+    const ano = new Date().getMonth()===0 && new Date().getDate()<15 ? new Date().getFullYear() : ANO();
+    // uma mensagem só, pros dois juntos (texto e assinatura vêm da configuração privada)
+    const m = msgs[0] || { texto:"Feliz ano novo! Que o ano que chega seja leve e cheio de coisas boas." };
+    const el=mk(`<div class="an-pop-bg" id="anPop" role="dialog" aria-label="Feliz Ano Novo"><div class="an-pop-card">
+      <div class="an-pop-title">FELIZ ${ano}</div>
+      ${m.nome?`<div class="an-pop-para">${esc_(m.nome)}</div>`:""}
+      <p class="an-pop-txt">${esc_(m.texto)}</p>
+      ${m.assinatura?`<div class="an-pop-sign">${esc_(m.assinatura)}</div>`:""}
+      <div class="an-pop-foot">${manual?"":`<label><input type="checkbox" id="anPopNo"> Não mostrar mais</label>`}<button class="btn gold" id="anPopOk">Fechar</button></div></div></div>`);
+    document.body.appendChild(el);
+    const fechar=()=>{ const no=el.querySelector("#anPopNo"); if(no && no.checked){ try{ localStorage.setItem("anPopOff","1"); S.opts.anPopOff=true; save(); }catch(e){} }
+      el.classList.add("out"); setTimeout(()=>el.remove(), 350); document.removeEventListener("keydown", k); };
+    const k=e=>{ if(e.key==="Escape") fechar(); };
+    el.querySelector("#anPopOk").onclick=fechar; el.onclick=e=>{ if(e.target===el) fechar(); }; document.addEventListener("keydown", k);
+    requestAnimationFrame(()=>el.classList.add("on")); setTimeout(()=>AN.fogos(6), 300);
+  };
+  function popupAoAbrir(tent=0){
+    setTimeout(()=>{
+      if(!AN.on) return; try{ if(localStorage.getItem("anPopOff")==="1" || S.opts.anPopOff) return; }catch(e){}
+      const ocupado = document.querySelector(".pfx, .cd.on, #overlay.on, .uic") || document.hidden;
+      if(ocupado){ if(tent<20) popupAoAbrir(tent+1); return; }
+      AN.popup();
+    }, tent?3000:1800);
+  }
+
+  function toggleBtn(){
+    if(document.getElementById("anToggle")) return;
+    const ref=document.getElementById("xmToggle") || document.getElementById("hwToggle") || document.querySelector(".volbar"); if(!ref) return;
+    const b=mk(`<button class="antoggle" id="anToggle" title="Liga ou desliga o tema de Ano Novo"><span>🎆</span>Ano Novo<i class="sw"></i></button>`);
+    ref.parentNode.insertBefore(b, ref);
+    b.classList.toggle("on", AN.on);
+    b.onclick=()=>{ AN.set(!AN.on); AN.save(); };
+  }
+  AN.save = () => {
+    try{ localStorage.setItem("anpref", AN.on?"1":"0"); if(AN.on){ localStorage.setItem("xmpref","0"); localStorage.setItem("hwpref","0"); } }catch(e){}
+    try{ S.opts.anonovo=AN.on; if(AN.on){ S.opts.natal=false; S.opts.halloween=false; } save(); }catch(e){}
+  };
+  // estilo salvo (vale mais que o do navegador)
+  try{ const e=window.__ANVAR; if(e==="claro"||e==="noite") AN.v2 = e==="claro"; }catch(e){}
+  // aplica já na abertura, antes de mostrar a janela (o resto entra quando a tela terminar de carregar)
+  try{ if(window.__ANON) AN.set(true); }catch(e){ console.error(e); }
+  document.documentElement.classList.remove("anpre");
+  window.addEventListener("load", ()=>{ setTimeout(()=>{ toggleBtn(); estiloBtn();
+    try{ const e=S.opts.anEstilo; if((e==="claro"||e==="noite") && (e==="claro")!==AN.v2) AN.esboco(e==="claro"?2:1); }catch(e){}
+    if(AN.on){ popupAoAbrir(); AN.music.sync(); } }, 300); });
+  document.addEventListener("visibilitychange", ()=>{ AN.minimized=document.hidden; AN.music.sync(); });
+  // ---------- surpresas escondidas ----------
+  const aviso = t => { try{ if(typeof toast==="function") return toast(t); }catch(e){} const el=mk(`<div class="an-toast">${t}</div>`); document.body.appendChild(el); setTimeout(()=>el.remove(), 3600); };
+  const chuva = (itens, n=24) => { for(let i=0;i<n;i++){ const e=document.createElement("div"); e.className="an-rain"; e.textContent=itens[i%itens.length];
+    e.style.left=rnd(5,95)+"vw"; e.style.animationDuration=rnd(2.2,3.8).toFixed(2)+"s"; e.style.animationDelay=rnd(0,1.2).toFixed(2)+"s"; e.style.fontSize=rnd(20,34).toFixed(0)+"px";
+    document.body.appendChild(e); setTimeout(()=>e.remove(), 5200); } };
+  // 1) digitar 2027 em qualquer lugar: show de fogos
+  let tecl="";
+  // 2) código secreto (↑↑↓↓←→←→BA): Modo Copacabana, 25 s de fogos sem parar
+  const KON=["ArrowUp","ArrowUp","ArrowDown","ArrowDown","ArrowLeft","ArrowRight","ArrowLeft","ArrowRight","b","a"]; let ki=0;
+  document.addEventListener("keydown", e=>{
+    if(!AN.on) return;
+    const alvo=e.target; if(alvo && (alvo.tagName==="INPUT"||alvo.tagName==="TEXTAREA"||alvo.isContentEditable)) return;
+    tecl=(tecl+e.key).slice(-4);
+    if(tecl===String(ANO()) || tecl===String(new Date().getFullYear()) && new Date().getMonth()===0){ tecl=""; AN.fogos(12); chuva(["✨","🎆","🥂","⭐"], 20); aviso("🎆 Show da virada!"); }
+    const k=e.key.length===1?e.key.toLowerCase():e.key; ki = k===KON[ki] ? ki+1 : (k===KON[0]?1:0);
+    if(ki===KON.length){ ki=0; aviso("🏖️ Modo Copacabana: fogos por 25 segundos!"); let n=0; const t=setInterval(()=>{ AN.fogos(3); if(++n>=25) clearInterval(t); }, 1000); }
+  });
+  // 3) clicar 7 vezes na taça: pulou as 7 ondinhas
+  let ondas=0, ondasT=0;
+  // 4) clicar 12 vezes no logo do menu: comeu as 12 uvas
+  let uvas=0, uvasT=0;
+  document.addEventListener("click", e=>{
+    if(!AN.on) return;
+    if(e.target.closest(".an-hang")){ clearTimeout(ondasT); ondasT=setTimeout(()=>ondas=0, 6000);
+      if(++ondas===7){ ondas=0; aviso("🌊 Pulou as 7 ondinhas! Sorte garantida no ano novo"); const w=mk(`<div class="an-wave" aria-hidden="true"></div>`); document.body.appendChild(w); setTimeout(()=>w.remove(), 2600); } }
+    if(e.target.closest(".logo")){ clearTimeout(uvasT); uvasT=setTimeout(()=>uvas=0, 8000);
+      if(++uvas===12){ uvas=0; chuva(["🍇"], 12); aviso("🍇 12 uvas: 12 meses de sorte!"); } }
+  }, true);
+  // 5) segurar o mouse 2 s em cima do "2027": estoura o champanhe
+  let segT=0, segurou=false;
+  document.addEventListener("mousedown", e=>{ if(!AN.on || !e.target.closest(".an-year")) return; segurou=false;
+    segT=setTimeout(()=>{ segurou=true; const r=e.target.closest(".an-year").getBoundingClientRect(); burst(r.left+r.width/2, r.top, ["🍾","🫧","✨","🫧","🥂","🫧","✨"], {up:true, dist:220, lift:60}); confete(r.left+r.width/2, r.top, 50); aviso("🍾 Pop! Saúde!"); }, 2000); });
+  document.addEventListener("mouseup", ()=>clearTimeout(segT));
+  AN.segurou = () => { const s=segurou; segurou=false; return s; };
+  // 6) a virada: contagem gigante dos últimos 10 segundos e chuva de fogos à meia-noite
+  let viradaFeita=false;
+  setInterval(()=>{
+    if(!AN.on || viradaFeita) return;
+    const ms=new Date(ANO(),0,1)-Date.now(); if(ms>10500 || ms<-2000 || new Date().getMonth()!==11) return;
+    viradaFeita=true; AN.duck(true,"virada");
+    const el=mk(`<div class="an-virada" aria-live="polite"><b></b></div>`); document.body.appendChild(el); const b=el.querySelector("b");
+    const t=setInterval(()=>{ const s=Math.ceil((new Date(ANO(),0,1)-Date.now())/1000);
+      if(s>0){ b.textContent=s; b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); }
+      else { clearInterval(t); b.textContent="FELIZ "+new Date().getFullYear()+"!"; b.className="feliz"; AN.virou=true;
+        let n=0; const f=setInterval(()=>{ AN.fogos(4); if(++n>=30) clearInterval(f); }, 900); confete(innerWidth/2, innerHeight/2, 120);
+        setTimeout(()=>{ el.classList.add("out"); setTimeout(()=>el.remove(), 600); AN.duck(false,"virada"); }, 9000); } }, 200);
+  }, 500);
+
+  window.AN = AN;
+})();

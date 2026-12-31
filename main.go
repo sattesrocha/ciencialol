@@ -169,6 +169,7 @@ func main() {
 	// tema (Natal ou Halloween) já na abertura (sem piscar o visual normal antes)
 	hwOn, xmOn, xmEstilo := themePrefs(statePath)
 	w.Init("window.__HWPREF=" + strconv.FormatBool(hwOn) + ";window.__XMPREF=" + strconv.FormatBool(xmOn) + ";window.__XMVAR=" + strconv.Quote(xmEstilo) + ";")
+	w.Init("window.__ANMSG=" + anMsgJSON + ";") // mensagens especiais do pop-up de Ano Novo (só na versão privada)
 	if roomSecret != "" {
 		w.Init("window.__RS=" + strconv.Quote(roomSecret) + ";")
 	}

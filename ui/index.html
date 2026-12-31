@@ -9,6 +9,9 @@
   // Natal: ligado se ninguém desligou. Halloween: só se alguém escolheu, e nunca junto com o Natal.
   var xm=lp("xmpref"); if(xm===undefined) xm=window.__XMPREF; if(xm===undefined) xm=st.natal!==false;
   var on=lp("hwpref"); if(on===undefined) on=window.__HWPREF; if(on===undefined) on=st.halloween===true; if(xm) on=false;
+  // Ano Novo: ligado por padrão de 29/12 a 10/01 (se ninguém escolheu); com ele ligado, Natal e Halloween ficam desligados
+  var an=lp("anpref"); if(an===undefined && st.anonovo!==undefined) an=st.anonovo; if(an===undefined){ var d=new Date(); an=(d.getMonth()===11&&d.getDate()>=29)||(d.getMonth()===0&&d.getDate()<=10); }
+  window.__ANON=an; if(an){ xm=false; on=false; document.documentElement.classList.add("anpre"); }
   window.__XMON=xm; if(xm) document.documentElement.classList.add("xmpre");
   window.__HWON=on; if(on) document.documentElement.classList.add("hwpre");
   // a tela só aparece depois de carregar os dados salvos (sem mostrar o padrão e trocar logo em seguida)
@@ -23,7 +26,7 @@
   --top:#e8a33c; --jungle:#4fbf6a; --mid:#4aa8ff; --adc:#ef5b6b; --sup:#c58bff; --duo:#0ac8b9;
   --r:14px;
 }
-html.hwpre body,html.xmpre body,html.booting body{visibility:hidden}
+html.hwpre body,html.xmpre body,html.anpre body,html.booting body{visibility:hidden}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:Inter,"Segoe UI",system-ui,sans-serif;font-size:14px;overflow:hidden}
 body{background:
@@ -942,6 +945,7 @@ html.idle .pfx,html.idle .pfx *,html.idle .pfx *::before,html.idle .pfx *::after
 </style>
 <link rel="stylesheet" href="halloween.css">
 <link rel="stylesheet" href="natal.css">
+<link rel="stylesheet" href="anonovo.css">
 </head>
 <body>
 <div class="app">
@@ -1172,6 +1176,7 @@ html.idle .pfx,html.idle .pfx *,html.idle .pfx *::before,html.idle .pfx *::after
 <script src="roomcrypt.js"></script>
 <script src="halloween.js"></script>
 <script src="natal.js"></script>
+<script src="anonovo.js"></script>
 <script>
 "use strict";
 /* ============ ponte com o programa (Go) — com fallback pro navegador ============ */
@@ -4300,6 +4305,11 @@ $("#admSave").onclick=async()=>{
 /* ============ NOVIDADES ============ */
 // Para anunciar algo novo: acrescente um bloco no topo com um "id" novo. A aba volta a brilhar pra todos.
 const NEWS = [
+  { id:"2026-12-31a", draft:true, date:"31 de dezembro", items:[
+    ["🎆","<b>Edição de Ano Novo</b>: fogos de artifício sobre a cidade, contagem regressiva pra meia-noite, 2027 dourado, serpentinas e taça de champanhe. Dois estilos no menu: Noite e Claro."],
+    ["🎵","<b>Músicas de Ano Novo</b>: trilha de fundo própria, com o mesmo controle de volume da música."],
+    ["🥂","<b>Efeitos de réveillon</b>: o Sortear solta confete e fogos, o Ganhou estoura champanhe e o Perdeu ganha uvas. E tem surpresas escondidas pelo app."],
+  ]},
   { id:"2026-12-30a", draft:true, date:"30 de dezembro", items:[
     ["🔽","<b>Buff do Barão e do Ancião</b>: os cards agora podem ser minimizados numa aba no canto, como os outros painéis."],
   ]},

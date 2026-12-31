@@ -212,6 +212,7 @@
   XM.set = function(on){
     on=!!on; if(on===XM.on) return;
     if(on && window.HW && HW.on) HW.set(false); // um tema de cada vez
+    if(on && window.AN && AN.on){ AN.set(false); try{ localStorage.setItem("anpref","0"); S.opts.anonovo=false; }catch(e){} }
     XM.on=on;
     styles().forEach(s=>{ if(!XM.orig.has(s)) XM.orig.set(s, s.textContent); s.textContent = on ? swap(XM.orig.get(s)) : XM.orig.get(s); });
     document.documentElement.classList.toggle("xm", on);
@@ -369,12 +370,13 @@
   // controle da música no menu (só aparece quando a música existir)
   function renderMus(){
     const box=document.getElementById("xmMusic"), pl=document.getElementById("xmPlayer"); if(!box) return;
-    const show = XM.on && XM.has.musica;
+    const an = window.AN && AN.on && AN.has && AN.has.musica; // a música do Ano Novo usa o mesmo controle
+    const show = (XM.on && XM.has.musica) || an;
     box.style.display = show ? "" : "none"; if(pl) pl.style.display = show ? "" : "none";
     const v=mv(), r=document.getElementById("xmMusVol"), t=document.getElementById("xmMusPct"), b=document.getElementById("xmMusMute");
     if(r && document.activeElement!==r){ r.value=v; } if(r) r.style.setProperty("--p", v+"%");
     if(t) t.textContent = v ? v+"%" : "mudo"; if(b) b.classList.toggle("off", !v);
-    const fx=document.getElementById("xmFaixa"); if(fx) fx.textContent = `Música ${XM.music.i+1} de ${FAIXAS.length}`;
+    const fx=document.getElementById("xmFaixa"); if(fx) fx.textContent = an ? `Música ${AN.music.i+1} de ${AN.faixas}` : `Música ${XM.music.i+1} de ${FAIXAS.length}`;
   }
   function musicBtn(){
     const vb=document.querySelector(".volbar"); if(!vb || document.getElementById("xmMusic")) return;
@@ -383,10 +385,11 @@
     const box=mk(`<div class="xmmusic" id="xmMusic" title="Volume da música de Natal"><button id="xmMusMute" aria-label="Ligar ou desligar a música">🎵</button><input type="range" id="xmMusVol" min="0" max="100" aria-label="Volume da música"><span id="xmMusPct"></span></div>`);
     vb.parentNode.insertBefore(pl, vb); vb.parentNode.insertBefore(box, vb);
     let last=40;
-    document.getElementById("xmMusVol").oninput=e=>{ try{ S.opts.xmMusic=+e.target.value; save(); }catch(_){} XM.music.sync(); };
-    document.getElementById("xmMusMute").onclick=()=>{ try{ const v=mv(); if(v){ last=v; S.opts.xmMusic=0; } else S.opts.xmMusic=last||40; save(); }catch(_){} XM.music.sync(); };
-    document.getElementById("xmPrev").onclick=()=>XM.music.go(-1);
-    document.getElementById("xmNext").onclick=()=>XM.music.go(1);
+    const sync=()=>{ XM.music.sync(); if(window.AN && AN.music) AN.music.sync(); renderMus(); };
+    document.getElementById("xmMusVol").oninput=e=>{ try{ S.opts.xmMusic=+e.target.value; save(); }catch(_){} sync(); };
+    document.getElementById("xmMusMute").onclick=()=>{ try{ const v=mv(); if(v){ last=v; S.opts.xmMusic=0; } else S.opts.xmMusic=last||40; save(); }catch(_){} sync(); };
+    document.getElementById("xmPrev").onclick=()=>{ if(window.AN && AN.on) AN.music.go(-1); else XM.music.go(-1); renderMus(); };
+    document.getElementById("xmNext").onclick=()=>{ if(window.AN && AN.on) AN.music.go(1); else XM.music.go(1); renderMus(); };
     renderMus();
   }
   const baseSet = XM.set;
@@ -396,9 +399,11 @@
     toggleBtn(); musicBtn(); estiloBtn();
     try{ const e=S.opts.natalEstilo; if((e==="branco"||e==="noite") && (e==="branco")!==XM.v2){ XM.set(false); XM.orig=new Map(); XM.v2 = e==="branco"; try{ localStorage.setItem("xmvar", XM.v2?"2":"1"); }catch(_){} } }catch(_){}
     let want=true; try{ want = S.opts.natal!==false; }catch(e){}
+    if(window.__ANON || (window.AN && AN.on)) want=false; // Ano Novo ligado: Natal fica desligado
     XM.set(want); renderMus(); XM.music.sync();
     ratoAoAbrir();
   };
+  XM.renderMus = renderMus;
   XM.art = { TREE, SLEIGH, VILA, VILA2, BAUBLE, LUZES }; // desenhos (usados também pra gerar os wallpapers)
   window.XM = XM;
   // aplica já na abertura, antes de mostrar a janela
