@@ -164,3 +164,31 @@ html.an #v-inicio{position:relative}
 .an-seg:not(.open){width:auto}
 .an-seg.novo0:not(.open){animation:anChama 2.2s ease-in-out infinite}
 @keyframes anChama{50%{box-shadow:0 0 0 4px rgba(243,201,105,.25),0 0 30px rgba(243,201,105,.45)}}
+
+/* boquinha que morde (cursor no frasco do menu) */
+html.an .logo .flask{cursor:none}
+.an-boca{position:fixed;z-index:500;pointer-events:none;width:44px;transform:translate(-50%,-50%)}
+.an-boca svg{display:block;width:44px;filter:drop-shadow(0 3px 6px rgba(0,0,0,.4))}
+.an-boca .lab-c,.an-boca .lab-b{transition:transform .08s}
+.an-boca.morde .lab-c{animation:anMordeC .28s ease}
+.an-boca.morde .lab-b{animation:anMordeB .28s ease}
+@keyframes anMordeC{50%{transform:translateY(6px)}}
+@keyframes anMordeB{50%{transform:translateY(-6px)}}
+.an-boca-n{position:absolute;left:50%;top:100%;transform:translateX(-50%);white-space:nowrap;font:700 11px Inter,sans-serif;color:#fff4dc;text-shadow:0 1px 3px #000}
+/* mapa de Copacabana (quebra-cabeça) */
+.an-mapa-btn{display:block;margin-top:6px;padding:5px 12px;border-radius:999px;border:1px solid rgba(243,201,105,.5);background:rgba(243,201,105,.12);color:#ffd36b;font:700 12px Inter,sans-serif;cursor:pointer}
+html.an2 .an-mapa-btn{color:#8a6418}
+.an-mapa{width:min(440px,92vw)}
+.an-mapa-t{font-family:Cinzel,Georgia,serif;font-weight:900;font-size:26px;color:#ffd36b;letter-spacing:2px}
+html.an2 .an-mapa-t{color:#8a6418}
+.an-mapa-s{color:var(--muted);font-size:13px;margin:6px 0 14px}
+.an-board{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;width:330px;height:330px;margin:0 auto;padding:3px;border-radius:12px;background:#1a1d44;border:2px solid #f3c969}
+.an-board button{border:0;border-radius:6px;cursor:pointer;background-image:var(--img);background-size:300% 300%;transition:transform .1s}
+.an-board button:hover{transform:scale(.97)}
+.an-board .vz{border-radius:6px;background:rgba(0,0,0,.35)}
+.an-board.feito{gap:0;padding:0;animation:anFeito 1s ease}
+.an-board.feito button{border-radius:0;cursor:default;transform:none}
+@keyframes anFeito{0%{box-shadow:0 0 0 0 rgba(243,201,105,.8)}100%{box-shadow:0 0 0 18px rgba(243,201,105,0)}}
+.an-mapa-m{margin-top:10px;color:var(--muted);font-size:12.5px}
+.an-mapa-dica{color:#ffd36b;font-weight:700;font-size:13px;text-align:left}
+html.an2 .an-mapa-dica{color:#8a6418}

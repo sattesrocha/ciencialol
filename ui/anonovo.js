@@ -288,13 +288,12 @@
   // ---- os segredos (com pistas no início, num cartão "Segredos da virada") ----
   const SEG = [
     ["ano",     "🔢", "Escreva no teclado o ano que está chegando."],
-    ["uvas",    "🍇", "12 uvas, 12 meses de sorte: dê 12 mordidas no frasco lá no alto do menu."],
+    ["uvas",    "🍇", "Tá com fome? Passe o mouse no frasco do menu e dê 12 mordidas."],
     ["brinde",  "🥂", "Faça 7 brindes com a taça que balança no menu."],
     ["ainda",   "⏳", "Tá com pressa? Clique na contagem antes da hora e escute."],
-    ["copa",    "🏖️", "O caminho pra Copacabana: duas vezes pro céu dos fogos, duas pro mar, esquerda e direita, esquerda e direita, e termine com as iniciais de Bom Ano."],
-    ["virada",  "🕛", "Esteja aqui à meia-noite."],
+    ["copa",    "🏖️", "Ache o caminho pra Copacabana: monte o mapa e siga as coordenadas."],
   ];
-  const lerAchados = () => { let a=[]; try{ a=JSON.parse(localStorage.getItem("anEggs")||"[]"); }catch(e){} try{ if(Array.isArray(S.opts.anEggs)) a=[...new Set([...a, ...S.opts.anEggs])]; }catch(e){} return new Set(a); };
+  const lerAchados = () => { let a=[]; try{ a=JSON.parse(localStorage.getItem("anEggs")||"[]"); }catch(e){} try{ if(Array.isArray(S.opts.anEggs)) a=[...new Set([...a, ...S.opts.anEggs])]; }catch(e){} const ok=new Set(SEG.map(x=>x[0])); return new Set(a.filter(x=>ok.has(x))); };
   AN.achou = id => {
     const a=lerAchados(); if(a.has(id)){ renderSeg(); return; } a.add(id);
     try{ localStorage.setItem("anEggs", JSON.stringify([...a])); }catch(e){} try{ S.opts.anEggs=[...a]; save(); }catch(e){}
@@ -307,7 +306,8 @@
     const a=lerAchados();
     box.querySelector(".an-seg-n").textContent=`${a.size}/${SEG.length}`;
     box.classList.toggle("todos", a.size===SEG.length); box.classList.toggle("novo0", a.size===0);
-    box.querySelector(".an-seg-list").innerHTML = SEG.map(([id,ic,dica])=>`<li class="${a.has(id)?"ok":""}${novo===id?" novo":""}"><span class="ic">${a.has(id)?"✅":ic}</span><span>${dica}${id==="copa"?`<span class="an-lock" id="anLock">${KON.map(()=>"<i></i>").join("")}</span>`:""}</span></li>`).join("");
+    box.querySelector(".an-seg-list").innerHTML = SEG.map(([id,ic,dica])=>`<li class="${a.has(id)?"ok":""}${novo===id?" novo":""}"><span class="ic">${a.has(id)?"✅":ic}</span><span>${dica}${id==="copa"&&!a.has(id)?`<button class="an-mapa-btn" id="anMapaBtn">🗺️ Montar o mapa</button><span class="an-lock" id="anLock">${KON.map(()=>"<i></i>").join("")}</span>`:""}</span></li>`).join("");
+    const mb=box.querySelector("#anMapaBtn"); if(mb) mb.onclick=()=>mapa();
     lockShow();
   }
   function segCard(){
@@ -338,33 +338,69 @@
   });
   // 3) 7 brindes na taça: bolhas de champanhe sobem pela tela
   let brindes=0, brindesT=0;
-  // 2) 12 cliques no frasco do menu: chuva de uvas
-  let uvas=0, uvasT=0;
+  // 2) passar o mouse no frasco do menu: o cursor vira uma boquinha; 12 mordidas = chuva de uvas
+  let uvas=0, uvasT=0, boca=null;
+  const BOCA=`<svg viewBox="0 0 60 44" aria-hidden="true"><path class="lab-c" d="M6 18C14 6 46 6 54 18C46 12 14 12 6 18Z" fill="#e0405a"/><path class="lab-b" d="M6 26C14 40 46 40 54 26C46 32 14 32 6 26Z" fill="#c42e48"/><rect class="dentes" x="14" y="18" width="32" height="6" rx="2" fill="#fff"/></svg>`;
+  document.addEventListener("mousemove", e=>{
+    if(!AN.on){ if(boca){ boca.remove(); boca=null; } return; }
+    const f=e.target.closest && e.target.closest(".logo .flask");
+    if(f){ if(!boca){ boca=document.createElement("div"); boca.className="an-boca"; boca.innerHTML=BOCA+`<span class="an-boca-n"></span>`; document.body.appendChild(boca); }
+      boca.style.left=e.clientX+"px"; boca.style.top=e.clientY+"px"; boca.querySelector(".an-boca-n").textContent = uvas ? `🍇 ${uvas}/12` : "";
+    } else if(boca){ boca.remove(); boca=null; }
+  });
   document.addEventListener("click", e=>{
     if(!AN.on) return;
     if(e.target.closest(".an-hang")){ clearTimeout(brindesT); brindesT=setTimeout(()=>brindes=0, 8000);
       if(++brindes===7){ brindes=0; bolhas(); AN.achou("brinde"); } }
-    if(e.target.closest(".logo")){ clearTimeout(uvasT); uvasT=setTimeout(()=>uvas=0, 8000);
-      if(++uvas===12){ uvas=0; chuva(["🍇"], 14); AN.achou("uvas"); } }
+    if(e.target.closest(".logo .flask")){ e.preventDefault(); clearTimeout(uvasT); uvasT=setTimeout(()=>{ uvas=0; }, 10000);
+      if(boca){ boca.classList.remove("morde"); void boca.offsetWidth; boca.classList.add("morde"); }
+      const r=e.target.closest(".logo .flask").getBoundingClientRect(); burst(e.clientX, e.clientY, ["🍇"], {dist:40});
+      if(++uvas===12){ uvas=0; chuva(["🍇"], 14); AN.achou("uvas"); }
+      if(boca) boca.querySelector(".an-boca-n").textContent = uvas ? `🍇 ${uvas}/12` : "🍇 12/12"; }
   }, true);
+  // 5) mapa de Copacabana: quebra-cabeça deslizante 3x3; montado, mostra as coordenadas (a sequência de teclas)
+  function desenhoMapa(){
+    const N=360, cv=document.createElement("canvas"); cv.width=cv.height=N; const c=cv.getContext("2d");
+    const g=c.createLinearGradient(0,0,0,N); g.addColorStop(0,"#05061f"); g.addColorStop(.62,"#151a4a"); g.addColorStop(.63,"#0a0c34"); g.addColorStop(1,"#04051a"); c.fillStyle=g; c.fillRect(0,0,N,N);
+    for(let i=0;i<60;i++){ c.fillStyle="rgba(255,255,255,"+rnd(.3,.9)+")"; c.fillRect(rnd(0,N),rnd(0,N*.55),1.5,1.5); }
+    [[70,70,"#ffd36b"],[290,60,"#ff5fae"],[190,40,"#8fd3ff"]].forEach(([x,y,cor])=>{ c.strokeStyle=cor; c.lineWidth=2; for(let k=0;k<24;k++){ const a=k/24*6.283; c.beginPath(); c.moveTo(x+Math.cos(a)*8,y+Math.sin(a)*8); c.lineTo(x+Math.cos(a)*30,y+Math.sin(a)*30); c.stroke(); } });
+    let x=0; while(x<N){ const w=rnd(18,40), h=rnd(30,90); c.fillStyle="#080a26"; c.fillRect(x,N*.63-h,w,h); c.fillStyle="#ffd98a"; for(let wy=N*.63-h+6; wy<N*.63-6; wy+=9) for(let wx=x+4; wx<x+w-4; wx+=7) if(Math.random()<.35) c.fillRect(wx,wy,3,4); x+=w+2; }
+    c.fillStyle="rgba(255,211,107,.18)"; for(let y=N*.66;y<N;y+=6) c.fillRect(rnd(40,N-120),y,rnd(40,120),1.5);
+    // as coordenadas
+    c.fillStyle="rgba(5,6,26,.78)"; c.beginPath(); c.roundRect(40,108,280,150,16); c.fill(); c.strokeStyle="#f3c969"; c.lineWidth=2; c.stroke();
+    c.fillStyle="#f3c969"; c.textAlign="center"; c.font="700 15px Inter, sans-serif"; c.fillText("COORDENADAS PRA COPACABANA",180,132);
+    c.font="900 34px Inter, sans-serif"; c.fillStyle="#fff4dc"; c.fillText("↑  ↑  ↓  ↓",180,174); c.fillText("←  →  ←  →",180,212); c.fillStyle="#ffd36b"; c.fillText("B  A",180,248);
+    return cv.toDataURL();
+  }
+  function mapa(){
+    if(document.getElementById("anMapa")) return;
+    const img=desenhoMapa(), T=3;
+    let pos=[...Array(T*T).keys()]; // pos[i] = peça que está no lugar i (8 = vazio)
+    const vazio=()=>pos.indexOf(T*T-1);
+    const viz=i=>{ const r=Math.floor(i/T), c=i%T, v=[]; if(r>0)v.push(i-T); if(r<T-1)v.push(i+T); if(c>0)v.push(i-1); if(c<T-1)v.push(i+1); return v; };
+    let ant=-1; for(let k=0;k<160;k++){ const e=vazio(), op=viz(e).filter(x=>x!==ant); const m=op[Math.floor(Math.random()*op.length)]; [pos[e],pos[m]]=[pos[m],pos[e]]; ant=e; }
+    if(pos.every((p,i)=>p===i)){ const e=vazio(), m=viz(e)[0]; [pos[e],pos[m]]=[pos[m],pos[e]]; }
+    const el=mk(`<div class="an-pop-bg" id="anMapa" role="dialog" aria-label="Mapa de Copacabana"><div class="an-pop-card an-mapa">
+      <div class="an-mapa-t">🗺️ Mapa de Copacabana</div><div class="an-mapa-s">Monte o mapa pra descobrir as coordenadas. Clique numa peça do lado do espaço vazio pra mover.</div>
+      <div class="an-board" style="--img:url(${img})"></div><div class="an-mapa-m">Movimentos: <b>0</b></div>
+      <div class="an-pop-foot"><span class="an-mapa-dica"></span><button class="btn gold" id="anMapaOk">Fechar</button></div></div></div>`);
+    document.body.appendChild(el); requestAnimationFrame(()=>el.classList.add("on"));
+    const board=el.querySelector(".an-board"); let mov=0, feito=false;
+    const draw=()=>{ board.innerHTML=pos.map((p,i)=>p===T*T-1 && !feito ? `<i class="vz"></i>` : `<button data-i="${i}" style="background-position:${(p%T)*50}% ${Math.floor(p/T)*50}%" aria-label="peça"></button>`).join(""); el.querySelector(".an-mapa-m b").textContent=mov; };
+    board.onclick=e=>{ const b=e.target.closest("button[data-i]"); if(!b || feito) return; const i=+b.dataset.i, v=vazio(); if(!viz(v).includes(i)) return;
+      [pos[v],pos[i]]=[pos[i],pos[v]]; mov++;
+      if(pos.every((p,k)=>p===k)){ feito=true; board.classList.add("feito"); el.querySelector(".an-mapa-dica").textContent="Agora digite as coordenadas no teclado, na tela do app."; confete(innerWidth/2, innerHeight/2, 50); }
+      draw(); };
+    const fechar=()=>{ el.classList.add("out"); setTimeout(()=>el.remove(), 350); };
+    el.querySelector("#anMapaOk").onclick=fechar; el.onclick=e=>{ if(e.target===el) fechar(); };
+    draw();
+  }
+  AN.mapa = mapa;
+
   function bolhas(){ for(let i=0;i<46;i++){ const b=document.createElement("i"); b.className="an-bolha";
     const sz=rnd(6,22); b.style.width=b.style.height=sz.toFixed(0)+"px"; b.style.left=rnd(2,98)+"vw";
     b.style.animationDuration=rnd(2.4,4.2).toFixed(2)+"s"; b.style.animationDelay=rnd(0,1.4).toFixed(2)+"s"; b.style.setProperty("--sw", rnd(-40,40).toFixed(0)+"px");
     document.body.appendChild(b); setTimeout(()=>b.remove(), 6000); } }
-  // 6) a virada: contagem gigante dos últimos 10 segundos e chuva de fogos à meia-noite
-  let viradaFeita=false;
-  setInterval(()=>{
-    if(!AN.on || viradaFeita) return;
-    const ms=new Date(ANO(),0,1)-Date.now(); if(ms>10500 || ms<-2000 || new Date().getMonth()!==11) return;
-    viradaFeita=true; AN.duck(true,"virada");
-    const el=mk(`<div class="an-virada" aria-live="polite"><b></b></div>`); document.body.appendChild(el); const b=el.querySelector("b");
-    const t=setInterval(()=>{ const s=Math.ceil((new Date(ANO(),0,1)-Date.now())/1000);
-      if(s>0){ b.textContent=s; b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); }
-      else { clearInterval(t); b.textContent="FELIZ "+new Date().getFullYear()+"!"; b.className="feliz"; AN.virou=true; AN.achou("virada");
-        let n=0; const f=setInterval(()=>{ AN.fogos(4); if(++n>=30) clearInterval(f); }, 900); confete(innerWidth/2, innerHeight/2, 120);
-        setTimeout(()=>{ el.classList.add("out"); setTimeout(()=>el.remove(), 600); AN.duck(false,"virada"); }, 9000); } }, 200);
-  }, 500);
-
   window.AN = AN;
   // aplica já na abertura (no fim do arquivo: tudo acima já existe)
   try{ if(window.__ANON) AN.set(true); }catch(e){ console.error(e); }
