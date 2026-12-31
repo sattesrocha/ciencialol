@@ -204,3 +204,5 @@ html.an2 .an-mapa-dica{color:#8a6418}
 .an-board.feito button{box-shadow:none}
 .an-board.feito button em{display:none}
 @media (max-width:640px){.an-mapa-area{flex-direction:column;align-items:center}}
+.an-board .vz{display:grid;place-items:center;font:800 26px Inter,sans-serif;color:rgba(243,201,105,.25)}
+.an-board{position:relative}

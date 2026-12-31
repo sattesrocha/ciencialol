@@ -384,14 +384,14 @@
     let ant=-1; for(let k=0;k<22;k++){ const e=vazio(), op=viz(e).filter(x=>x!==ant); const m=op[Math.floor(Math.random()*op.length)]; [pos[e],pos[m]]=[pos[m],pos[e]]; ant=e; }
     if(pos.every((p,i)=>p===i)){ const e=vazio(), m=viz(e)[0]; [pos[e],pos[m]]=[pos[m],pos[e]]; }
     const el=mk(`<div class="an-pop-bg" id="anMapa" role="dialog" aria-label="Mapa de Copacabana"><div class="an-pop-card an-mapa">
-      <div class="an-mapa-t">🗺️ Mapa de Copacabana</div><div class="an-mapa-s">Monte o mapa pra descobrir as coordenadas. Clique numa peça do lado do espaço vazio pra mover.</div>
+      <div class="an-mapa-t">🗺️ Mapa de Copacabana</div><div class="an-mapa-s">Monte o mapa pra descobrir as coordenadas. Clique numa peça do lado do espaço vazio pra mover.<br>O mapa tem 9 pedaços, mas um fica de fora: deixe as peças 1 a 8 em ordem e o <b>espaço vazio no canto de baixo à direita</b>. O último pedaço aparece sozinho quando tudo estiver no lugar.</div>
       <div class="an-mapa-area"><div class="an-board" style="--img:url(${img})"></div>
         <div class="an-mapa-ref"><span>Como fica</span><div class="an-ref" style="--img:url(${ref})"></div><label><input type="checkbox" id="anNum"> Números nas peças</label><button class="an-mapa-mix" id="anMix">🔀 Embaralhar de novo</button></div></div>
       <div class="an-mapa-m">Movimentos: <b>0</b></div>
       <div class="an-pop-foot"><span class="an-mapa-dica"></span><button class="btn gold" id="anMapaOk">Fechar</button></div></div></div>`);
     document.body.appendChild(el); requestAnimationFrame(()=>el.classList.add("on"));
     const board=el.querySelector(".an-board"); let mov=0, feito=false;
-    const draw=()=>{ board.innerHTML=pos.map((p,i)=>p===T*T-1 && !feito ? `<i class="vz"></i>` : `<button data-i="${i}" class="${p===i?"certa":""}" style="background-position:${(p%T)*50}% ${Math.floor(p/T)*50}%" aria-label="peça ${p+1}"><em>${p+1}</em></button>`).join(""); el.querySelector(".an-mapa-m b").textContent=mov; };
+    const draw=()=>{ board.innerHTML=pos.map((p,i)=>p===T*T-1 && !feito ? `<i class="vz">${i===T*T-1?"":"9"}</i>` : `<button data-i="${i}" class="${p===i?"certa":""}" style="background-position:${(p%T)*50}% ${Math.floor(p/T)*50}%" aria-label="peça ${p+1}"><em>${p+1}</em></button>`).join(""); el.querySelector(".an-mapa-m b").textContent=mov; };
     el.querySelector("#anNum").onchange=e=>board.classList.toggle("num", e.target.checked);
     el.querySelector("#anMix").onclick=()=>{ if(feito) return; let a=-1; for(let k=0;k<22;k++){ const e=vazio(), op=viz(e).filter(x=>x!==a); const m=op[Math.floor(Math.random()*op.length)]; [pos[e],pos[m]]=[pos[m],pos[e]]; a=e; } mov=0; draw(); };
     board.onclick=e=>{ const b=e.target.closest("button[data-i]"); if(!b || feito) return; const i=+b.dataset.i, v=vazio(); if(!viz(v).includes(i)) return;
