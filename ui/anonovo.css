@@ -82,23 +82,22 @@ html.an2 .hero-title{background:linear-gradient(180deg,#e2b855 0%,#a87810 60%,#6
 @keyframes anSky{0%{opacity:.14}100%{opacity:0}}
 #anbg.v2 .an-sky.go{animation-name:anSky2}
 @keyframes anSky2{0%{opacity:.08}100%{opacity:0}}
-#anbg.v2 .an-sea{background:linear-gradient(180deg,#e2c88e,#c9a862);box-shadow:inset 0 2px 0 rgba(255,248,225,.8)}
+#anbg.v2 .an-sea{background:linear-gradient(180deg,#d9dde2,#c7ccd3);box-shadow:inset 0 2px 0 rgba(255,255,255,.8)}
 #anbg.v2 .an-sea:after{background:repeating-linear-gradient(180deg,transparent 0 5px,rgba(255,248,225,.35) 5px 6px)}
-#anbg.v2 .an-win{fill:#a87810;opacity:.5}
+#anbg.v2 .an-win{fill:#c9a24a;opacity:.55}
 html.an2 body{background:
-  radial-gradient(1000px 600px at 75% -10%, rgba(255,226,150,.55), transparent 60%),
-  radial-gradient(900px 500px at 0% 110%, rgba(232,140,90,.14), transparent 60%),
-  linear-gradient(180deg,#f3e3bd 0%,#ecd6a6 60%,#e2c68c 100%)!important}
-html.an2 .side{background:linear-gradient(180deg,rgba(247,234,206,.95),rgba(238,218,176,.96))!important}
+  radial-gradient(1000px 600px at 75% -10%, rgba(243,201,105,.18), transparent 60%),
+  linear-gradient(180deg,#f6f5f2 0%,#efeee9 60%,#e7e5df 100%)!important}
+html.an2 .side{background:linear-gradient(180deg,rgba(252,252,250,.96),rgba(244,243,239,.97))!important}
 html.an2 .hero-logo{filter:drop-shadow(0 10px 30px rgba(156,111,20,.35))}
 
 /* pop-up de Feliz Ano Novo */
 .an-pop-bg{position:fixed;inset:0;z-index:160;display:flex;align-items:center;justify-content:center;background:rgba(2,2,10,.55);backdrop-filter:blur(4px);opacity:0;transition:opacity .35s}
-html.an2 .an-pop-bg{background:rgba(120,90,30,.25)}
+html.an2 .an-pop-bg{background:rgba(40,36,28,.25)}
 .an-pop-bg.on{opacity:1}.an-pop-bg.out{opacity:0}
 .an-pop-card{position:relative;width:min(600px,92vw);max-height:88vh;overflow:auto;padding:28px 32px 20px;border-radius:22px;text-align:center;
   background:linear-gradient(180deg,#151735 0%,#0b0c22 100%);border:2px solid #f3c969;box-shadow:0 0 0 6px rgba(243,201,105,.12),0 30px 80px rgba(0,0,0,.6),0 0 60px rgba(243,201,105,.25);transform:scale(.92);transition:transform .35s cubic-bezier(.2,1.4,.4,1)}
-html.an2 .an-pop-card{background:linear-gradient(180deg,#fbf1da,#f1deb2);border-color:#b8860b;box-shadow:0 0 0 6px rgba(184,134,11,.15),0 30px 80px rgba(90,60,10,.35)}
+html.an2 .an-pop-card{background:linear-gradient(180deg,#ffffff,#f3f2ee);border-color:#b8860b;box-shadow:0 0 0 6px rgba(184,134,11,.15),0 30px 80px rgba(90,60,10,.35)}
 .an-pop-bg.on .an-pop-card{transform:scale(1)}
 .an-pop-title{font-family:Cinzel,Georgia,serif;font-weight:900;font-size:50px;letter-spacing:6px;line-height:1.1;background:linear-gradient(180deg,#fff6dc 0%,#f3c969 50%,#b8860b 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 16px rgba(243,201,105,.45))}
 html.an2 .an-pop-title{background:linear-gradient(180deg,#d9ae4a,#8a6418);-webkit-background-clip:text;background-clip:text}
@@ -131,7 +130,7 @@ html.an2 .an-pop-txt{color:#3b2c14}
 @keyframes anBolha{0%{transform:translate(0,0);opacity:0}10%{opacity:1}50%{transform:translate(var(--sw),-55vh)}100%{transform:translate(0,-110vh);opacity:.2}}
 /* cartão "Segredos da virada" no início */
 .an-seg{position:absolute;right:22px;top:22px;z-index:5;width:300px;border-radius:16px;border:1px solid rgba(243,201,105,.45);background:rgba(11,12,30,.82);backdrop-filter:blur(6px);box-shadow:0 10px 40px rgba(0,0,0,.45);color:var(--text);text-align:left}
-html.an2 .an-seg{background:rgba(252,244,226,.9);box-shadow:0 10px 30px rgba(90,60,10,.2)}
+html.an2 .an-seg{background:rgba(255,255,255,.92);box-shadow:0 10px 30px rgba(90,60,10,.2)}
 .an-seg-h{display:flex;align-items:center;gap:8px;width:100%;padding:11px 14px;border:0;background:none;color:#ffd36b;font:700 13.5px Inter,sans-serif;cursor:pointer;letter-spacing:.3px}
 html.an2 .an-seg-h{color:#8a6418}
 .an-seg-h b{margin-left:auto;padding:2px 9px;border-radius:999px;background:rgba(243,201,105,.18);font-size:12px}

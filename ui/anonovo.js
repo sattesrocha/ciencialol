@@ -15,17 +15,17 @@
     ["rgba(19,34,58,","rgba(17,19,38,"],["rgba(15,27,46,","rgba(11,12,28,"],["rgba(12,23,41,","rgba(7,8,26,"],
   ];
   // esboço 2: réveillon de branco (claro: branco, champanhe e dourado, como a roupa da virada)
-  const MAP2 = [
-    ["#070d1a","#efdcb4"],["#0b1424","#f4e6c6"],["#0f1b2e","#f9efd8"],["#13223a","#f2e2bf"],
-    ["#1f3352","#dcc18a"],["#2b4569","#c9a862"],["#c8aa6e","#9c6f14"],["#f0e6d2","#3a2a10"],
-    ["#785a28","#e2c88e"],["#0ac8b9","#b8860b"],["#0397ab","#8a6418"],["#dfe7f2","#3b2c14"],
-    ["#8a9bb4","#7d6538"],["#5b6d88","#8c7444"],["#c9d4e4","#4a3818"],["#b9c6da","#5a4622"],
-    ["#0c1729","#f7ead0"],["#7ff3e8","#c9952b"],["#1d2f4b","#ead6a8"],["#0a0f1c","#eed9ae"],["#0a1322","#f4e6c6"],
-    ["#9fb0c8","#6e5730"],["#2fd38a","#2e8f52"],["#e84057","#b83a35"],
-    ["rgba(200,170,110,","rgba(156,111,20,"],["rgba(10,200,185,","rgba(184,134,11,"],
-    ["rgba(7,13,26,","rgba(232,212,170,"],["rgba(3,6,12,","rgba(222,200,152,"],["rgba(20,40,70,","rgba(226,204,160,"],
-    ["rgba(19,34,58,","rgba(249,239,216,"],["rgba(15,27,46,","rgba(246,233,206,"],["rgba(12,23,41,","rgba(240,224,190,"],
-    ["rgba(255,255,255,.08)","rgba(90,60,10,.08)"],["rgba(255,255,255,.05)","rgba(90,60,10,.06)"],["rgba(255,255,255,.06)","rgba(90,60,10,.07)"],["rgba(255,255,255,.04)","rgba(90,60,10,.05)"],
+  const MAP2 = [ // claro neutro: cinza bem claro e branco, com dourado nos destaques
+    ["#070d1a","#eeedea"],["#0b1424","#f5f4f1"],["#0f1b2e","#ffffff"],["#13223a","#f3f2ee"],
+    ["#1f3352","#dddad3"],["#2b4569","#c9c4b8"],["#c8aa6e","#a87b17"],["#f0e6d2","#26241f"],
+    ["#785a28","#e3d7bb"],["#0ac8b9","#b8860b"],["#0397ab","#8a6418"],["#dfe7f2","#2b2925"],
+    ["#8a9bb4","#6f6a60"],["#5b6d88","#7d786d"],["#c9d4e4","#3a3731"],["#b9c6da","#4a463e"],
+    ["#0c1729","#fafaf8"],["#7ff3e8","#c9952b"],["#1d2f4b","#e7e4dd"],["#0a0f1c","#ecebe7"],["#0a1322","#f5f4f1"],
+    ["#9fb0c8","#625d53"],["#2fd38a","#2e8f52"],["#e84057","#b83a35"],
+    ["rgba(200,170,110,","rgba(168,123,23,"],["rgba(10,200,185,","rgba(184,134,11,"],
+    ["rgba(7,13,26,","rgba(226,224,218,"],["rgba(3,6,12,","rgba(214,211,204,"],["rgba(20,40,70,","rgba(222,219,212,"],
+    ["rgba(19,34,58,","rgba(255,255,255,"],["rgba(15,27,46,","rgba(250,249,246,"],["rgba(12,23,41,","rgba(243,242,238,"],
+    ["rgba(255,255,255,.08)","rgba(40,36,28,.07)"],["rgba(255,255,255,.05)","rgba(40,36,28,.05)"],["rgba(255,255,255,.06)","rgba(40,36,28,.06)"],["rgba(255,255,255,.04)","rgba(40,36,28,.04)"],
   ];
   const AN = { on:false, orig:new Map(), els:[] };
   { let v; try{ v=localStorage.getItem("anvar"); }catch(e){} AN.v2 = v==="2"; }
@@ -97,7 +97,7 @@
 
   // ---------- orla da cidade (prédios com janelas acesas, mar refletindo os fogos) ----------
   function orla(){
-    let b="", x=0; const cores = AN.v2 ? ["#d9bf86","#cfb173","#c4a464"] : ["#07081a","#0a0b22","#05061a"];
+    let b="", x=0; const cores = AN.v2 ? ["#dedbd4","#d4d0c7","#cbc6bb"] : ["#07081a","#0a0b22","#05061a"];
     while(x<1600){ const w=rnd(34,90), h=rnd(60,220), cor=cores[Math.floor(Math.random()*3)];
       b+=`<rect x="${x.toFixed(0)}" y="${(300-h).toFixed(0)}" width="${w.toFixed(0)}" height="${h.toFixed(0)}" fill="${cor}"/>`;
       for(let wy=300-h+10; wy<290; wy+=14) for(let wx=x+6; wx<x+w-8; wx+=11) if(Math.random()<.32) b+=`<rect class="an-win" x="${wx.toFixed(0)}" y="${wy.toFixed(0)}" width="5" height="7" style="animation-delay:${rnd(0,9).toFixed(1)}s"/>`;
@@ -392,7 +392,7 @@
       <div class="an-pop-foot"><span class="an-mapa-dica"></span><button class="btn gold" id="anMapaOk">Fechar</button></div></div></div>`);
     document.body.appendChild(el); requestAnimationFrame(()=>el.classList.add("on"));
     const board=el.querySelector(".an-board"); let mov=0, feito=false;
-    const draw=()=>{ board.innerHTML=pos.map((p,i)=>p===T*T-1 && !feito ? `<i class="vz">${i===T*T-1?"":"9"}</i>` : `<button data-i="${i}" class="${p===i?"certa":""}" style="background-position:${(p%T)*50}% ${Math.floor(p/T)*50}%" aria-label="peça ${p+1}"><em>${p+1}</em></button>`).join(""); el.querySelector(".an-mapa-m b").textContent=mov; };
+    const draw=()=>{ board.innerHTML=pos.map((p,i)=>p===T*T-1 && !feito ? `<i class="vz">${i===T*T-1?"":"9"}</i>` : `<button data-i="${i}" style="background-position:${(p%T)*50}% ${Math.floor(p/T)*50}%" aria-label="peça ${p+1}"><em>${p+1}</em></button>`).join(""); el.querySelector(".an-mapa-m b").textContent=mov; };
     el.querySelector("#anNum").onchange=e=>board.classList.toggle("num", e.target.checked);
     // recomeçar: passa pra próxima das 3 arrumações fixas
     el.querySelector("#anMix").onclick=()=>{ if(feito) return; qual=(qual+1)%FIXOS.length; try{ localStorage.setItem("anMapaQual", String(qual)); }catch(e){} pos=[...FIXOS[qual]]; mov=0; draw(); };
