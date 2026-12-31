@@ -333,7 +333,8 @@
     if(tecl===String(ANO()) || (tecl===String(new Date().getFullYear()) && new Date().getMonth()===0)){ tecl=""; AN.fogos(12); chuva(["✨","🎆","🥂","⭐"], 20); AN.achou("ano"); }
     const k=e.key.length===1?e.key.toLowerCase():e.key, antes=ki;
     ki = k===KON[ki] ? ki+1 : (k===KON[0]?1:0);
-    if(ki===KON.length){ ki=0; lockShow(); AN.achou("copa"); aviso("🏖️ Modo Copacabana: fogos por 25 segundos!"); let n=0; const t=setInterval(()=>{ AN.fogos(3); if(++n>=25) clearInterval(t); }, 1000); }
+    if(ki===KON.length){ ki=0; lockShow(); AN.achou("copa");
+      const mp=document.getElementById("anMapa"); if(mp){ mp.classList.add("out"); setTimeout(()=>mp.remove(), 350); } aviso("🏖️ Modo Copacabana: fogos por 25 segundos!"); let n=0; const t=setInterval(()=>{ AN.fogos(3); if(++n>=25) clearInterval(t); }, 1000); }
     else lockShow(antes>0 && ki<=antes && KON.includes(k));
   });
   // 3) 7 brindes na taça: bolhas de champanhe sobem pela tela
@@ -361,7 +362,7 @@
   // 5) mapa de Copacabana: quebra-cabeça deslizante 3x3; montado, mostra as coordenadas (a sequência de teclas)
   function desenhoMapa(){
     const N=360, cv=document.createElement("canvas"); cv.width=cv.height=N; const c=cv.getContext("2d");
-    const g=c.createLinearGradient(0,0,0,N); g.addColorStop(0,"#05061f"); g.addColorStop(.62,"#151a4a"); g.addColorStop(.63,"#0a0c34"); g.addColorStop(1,"#04051a"); c.fillStyle=g; c.fillRect(0,0,N,N);
+    const g=c.createLinearGradient(0,0,N,N); g.addColorStop(0,"#3a1f6e"); g.addColorStop(.35,"#22357e"); g.addColorStop(.62,"#1d5a8a"); g.addColorStop(.63,"#0e3f5c"); g.addColorStop(1,"#0a2438"); c.fillStyle=g; c.fillRect(0,0,N,N);
     for(let i=0;i<60;i++){ c.fillStyle="rgba(255,255,255,"+rnd(.3,.9)+")"; c.fillRect(rnd(0,N),rnd(0,N*.55),1.5,1.5); }
     [[70,70,"#ffd36b"],[290,60,"#ff5fae"],[190,40,"#8fd3ff"]].forEach(([x,y,cor])=>{ c.strokeStyle=cor; c.lineWidth=2; for(let k=0;k<24;k++){ const a=k/24*6.283; c.beginPath(); c.moveTo(x+Math.cos(a)*8,y+Math.sin(a)*8); c.lineTo(x+Math.cos(a)*30,y+Math.sin(a)*30); c.stroke(); } });
     let x=0; while(x<N){ const w=rnd(18,40), h=rnd(30,90); c.fillStyle="#080a26"; c.fillRect(x,N*.63-h,w,h); c.fillStyle="#ffd98a"; for(let wy=N*.63-h+6; wy<N*.63-6; wy+=9) for(let wx=x+4; wx<x+w-4; wx+=7) if(Math.random()<.35) c.fillRect(wx,wy,3,4); x+=w+2; }
