@@ -137,6 +137,7 @@
     // taça de champanhe pendurada no menu
     if(side) add(mk(`<div class="an-hang" title="Saúde! 🥂"><i class="an-thread"></i><span>🥂</span></div>`), side);
     contagem(); cdT=setInterval(contagem, 1000);
+    segCard();
   }
   function undecorate(){
     fwStop(); clearInterval(cdT); AN.els.forEach(e=>e.remove()); AN.els=[];
@@ -196,8 +197,8 @@
       if(r.dataset.res==="w"){ burst(b.left+b.width/2, b.top+b.height/2, ["🥂","🍾","✨","🎆","⭐","🥂"], {up:true, dist:160}); confete(b.left+b.width/2, b.top, 30); }
       else burst(b.left+b.width/2, b.top+b.height/2, ["🍇","🍇","🌊","🍇"], {down:true, dist:90});
     }
-    if(e.target.closest(".an-hero") && !AN.segurou()){ const falta=new Date(ANO(),0,1)-Date.now(); if(falta>0 && falta<86400000*2) AN.efeito("an_naoeanonovo"); else AN.fogos(6); }
-    const h=e.target.closest(".an-hang"); if(h){ AN.efeito("an_naoeanonovo"); h.classList.remove("spin"); void h.offsetWidth; h.classList.add("spin"); const b=h.getBoundingClientRect(); burst(b.left+b.width/2, b.bottom-20, ["✨","🫧","✨","🫧"], {dist:70}); }
+    if(e.target.closest(".an-count")){ const falta=new Date(ANO(),0,1)-Date.now(); if(falta>0 && falta<86400000*2) AN.efeito("an_naoeanonovo"); else AN.fogos(6); AN.achou("ainda"); }
+    const h=e.target.closest(".an-hang"); if(h){ h.classList.remove("spin"); void h.offsetWidth; h.classList.add("spin"); const b=h.getBoundingClientRect(); burst(b.left+b.width/2, b.bottom-20, ["✨","🫧","✨","🫧"], {dist:70}); }
   }, true);
 
   // ---------- sons (snd/an_*.mp3) ----------
@@ -275,8 +276,6 @@
   // estilo salvo (vale mais que o do navegador)
   try{ const e=window.__ANVAR; if(e==="claro"||e==="noite") AN.v2 = e==="claro"; }catch(e){}
   // aplica já na abertura, antes de mostrar a janela (o resto entra quando a tela terminar de carregar)
-  try{ if(window.__ANON) AN.set(true); }catch(e){ console.error(e); }
-  document.documentElement.classList.remove("anpre");
   window.addEventListener("load", ()=>{ setTimeout(()=>{ toggleBtn(); estiloBtn();
     try{ const e=S.opts.anEstilo; if((e==="claro"||e==="noite") && (e==="claro")!==AN.v2) AN.esboco(e==="claro"?2:1); }catch(e){}
     if(AN.on){ popupAoAbrir(); AN.music.sync(); } }, 300); });
@@ -286,35 +285,72 @@
   const chuva = (itens, n=24) => { for(let i=0;i<n;i++){ const e=document.createElement("div"); e.className="an-rain"; e.textContent=itens[i%itens.length];
     e.style.left=rnd(5,95)+"vw"; e.style.animationDuration=rnd(2.2,3.8).toFixed(2)+"s"; e.style.animationDelay=rnd(0,1.2).toFixed(2)+"s"; e.style.fontSize=rnd(20,34).toFixed(0)+"px";
     document.body.appendChild(e); setTimeout(()=>e.remove(), 5200); } };
-  // 1) digitar 2027 em qualquer lugar: show de fogos
+  // ---- os segredos (com pistas no início, num cartão "Segredos da virada") ----
+  const SEG = [
+    ["ano",     "🔢", "Escreva no teclado o ano que está chegando."],
+    ["uvas",    "🍇", "12 uvas, 12 meses de sorte: dê 12 mordidas no frasco lá no alto do menu."],
+    ["brinde",  "🥂", "Faça 7 brindes com a taça que balança no menu."],
+    ["ainda",   "⏳", "Tá com pressa? Clique na contagem antes da hora e escute."],
+    ["copa",    "🏖️", "O caminho pra Copacabana: duas vezes pro céu dos fogos, duas pro mar, esquerda e direita, esquerda e direita, e termine com as iniciais de Bom Ano."],
+    ["virada",  "🕛", "Esteja aqui à meia-noite."],
+  ];
+  const lerAchados = () => { let a=[]; try{ a=JSON.parse(localStorage.getItem("anEggs")||"[]"); }catch(e){} try{ if(Array.isArray(S.opts.anEggs)) a=[...new Set([...a, ...S.opts.anEggs])]; }catch(e){} return new Set(a); };
+  AN.achou = id => {
+    const a=lerAchados(); if(a.has(id)){ renderSeg(); return; } a.add(id);
+    try{ localStorage.setItem("anEggs", JSON.stringify([...a])); }catch(e){} try{ S.opts.anEggs=[...a]; save(); }catch(e){}
+    renderSeg(id);
+    if(a.size===SEG.length){ setTimeout(()=>{ aviso("🏆 Mestre da virada: você achou todos os segredos!"); let n=0; const t=setInterval(()=>{ AN.fogos(4); if(++n>=12) clearInterval(t); }, 700); chuva(["🏆","🥂","✨","🎆"], 30); }, 1200); }
+    else aviso(`✨ Segredo encontrado! (${a.size}/${SEG.length})`);
+  };
+  function renderSeg(novo){
+    const box=document.getElementById("anSeg"); if(!box) return;
+    const a=lerAchados();
+    box.querySelector(".an-seg-n").textContent=`${a.size}/${SEG.length}`;
+    box.classList.toggle("todos", a.size===SEG.length); box.classList.toggle("novo0", a.size===0);
+    box.querySelector(".an-seg-list").innerHTML = SEG.map(([id,ic,dica])=>`<li class="${a.has(id)?"ok":""}${novo===id?" novo":""}"><span class="ic">${a.has(id)?"✅":ic}</span><span>${dica}${id==="copa"?`<span class="an-lock" id="anLock">${KON.map(()=>"<i></i>").join("")}</span>`:""}</span></li>`).join("");
+    lockShow();
+  }
+  function segCard(){
+    const v=document.getElementById("v-inicio"); if(!v || document.getElementById("anSeg")) return;
+    let aberto=false; try{ aberto = localStorage.getItem("anSegFechado")==="0"; }catch(e){} // começa fechado (só o título piscando)
+    const el=add(mk(`<div class="an-seg${aberto?" open":""}" id="anSeg"><button class="an-seg-h" title="Pistas dos segredos do Ano Novo">🎆 Segredos da virada <b class="an-seg-n"></b><i>▾</i></button><ol class="an-seg-list"></ol></div>`), v);
+    el.querySelector(".an-seg-h").onclick=()=>{ el.classList.toggle("open"); try{ localStorage.setItem("anSegFechado", el.classList.contains("open")?"0":"1"); }catch(e){} };
+    renderSeg();
+  }
+  // 1) digitar o ano que chega: show de fogos
   let tecl="";
-  // 2) código secreto (↑↑↓↓←→←→BA): Modo Copacabana, 25 s de fogos sem parar
+  // 5) Copacabana (↑↑↓↓←→←→BA): fogos por 25 s; o cadeado do cartão acende a cada tecla certa
   const KON=["ArrowUp","ArrowUp","ArrowDown","ArrowDown","ArrowLeft","ArrowRight","ArrowLeft","ArrowRight","b","a"]; let ki=0;
+  function lockShow(erro){
+    const l=document.getElementById("anLock"); if(!l) return;
+    [...l.children].forEach((x,i)=>x.classList.toggle("on", i<ki));
+    if(erro){ l.classList.remove("err"); void l.offsetWidth; l.classList.add("err"); }
+  }
   document.addEventListener("keydown", e=>{
     if(!AN.on) return;
     const alvo=e.target; if(alvo && (alvo.tagName==="INPUT"||alvo.tagName==="TEXTAREA"||alvo.isContentEditable)) return;
     tecl=(tecl+e.key).slice(-4);
-    if(tecl===String(ANO()) || tecl===String(new Date().getFullYear()) && new Date().getMonth()===0){ tecl=""; AN.fogos(12); chuva(["✨","🎆","🥂","⭐"], 20); aviso("🎆 Show da virada!"); }
-    const k=e.key.length===1?e.key.toLowerCase():e.key; ki = k===KON[ki] ? ki+1 : (k===KON[0]?1:0);
-    if(ki===KON.length){ ki=0; aviso("🏖️ Modo Copacabana: fogos por 25 segundos!"); let n=0; const t=setInterval(()=>{ AN.fogos(3); if(++n>=25) clearInterval(t); }, 1000); }
+    if(tecl===String(ANO()) || (tecl===String(new Date().getFullYear()) && new Date().getMonth()===0)){ tecl=""; AN.fogos(12); chuva(["✨","🎆","🥂","⭐"], 20); AN.achou("ano"); }
+    const k=e.key.length===1?e.key.toLowerCase():e.key, antes=ki;
+    ki = k===KON[ki] ? ki+1 : (k===KON[0]?1:0);
+    if(ki===KON.length){ ki=0; lockShow(); AN.achou("copa"); aviso("🏖️ Modo Copacabana: fogos por 25 segundos!"); let n=0; const t=setInterval(()=>{ AN.fogos(3); if(++n>=25) clearInterval(t); }, 1000); }
+    else lockShow(antes>0 && ki<=antes && KON.includes(k));
   });
-  // 3) clicar 7 vezes na taça: pulou as 7 ondinhas
-  let ondas=0, ondasT=0;
-  // 4) clicar 12 vezes no logo do menu: comeu as 12 uvas
+  // 3) 7 brindes na taça: bolhas de champanhe sobem pela tela
+  let brindes=0, brindesT=0;
+  // 2) 12 cliques no frasco do menu: chuva de uvas
   let uvas=0, uvasT=0;
   document.addEventListener("click", e=>{
     if(!AN.on) return;
-    if(e.target.closest(".an-hang")){ clearTimeout(ondasT); ondasT=setTimeout(()=>ondas=0, 6000);
-      if(++ondas===7){ ondas=0; aviso("🌊 Pulou as 7 ondinhas! Sorte garantida no ano novo"); const w=mk(`<div class="an-wave" aria-hidden="true"></div>`); document.body.appendChild(w); setTimeout(()=>w.remove(), 2600); } }
+    if(e.target.closest(".an-hang")){ clearTimeout(brindesT); brindesT=setTimeout(()=>brindes=0, 8000);
+      if(++brindes===7){ brindes=0; bolhas(); AN.achou("brinde"); } }
     if(e.target.closest(".logo")){ clearTimeout(uvasT); uvasT=setTimeout(()=>uvas=0, 8000);
-      if(++uvas===12){ uvas=0; chuva(["🍇"], 12); aviso("🍇 12 uvas: 12 meses de sorte!"); } }
+      if(++uvas===12){ uvas=0; chuva(["🍇"], 14); AN.achou("uvas"); } }
   }, true);
-  // 5) segurar o mouse 2 s em cima do "2027": estoura o champanhe
-  let segT=0, segurou=false;
-  document.addEventListener("mousedown", e=>{ if(!AN.on || !e.target.closest(".an-year")) return; segurou=false;
-    segT=setTimeout(()=>{ segurou=true; const r=e.target.closest(".an-year").getBoundingClientRect(); burst(r.left+r.width/2, r.top, ["🍾","🫧","✨","🫧","🥂","🫧","✨"], {up:true, dist:220, lift:60}); confete(r.left+r.width/2, r.top, 50); aviso("🍾 Pop! Saúde!"); }, 2000); });
-  document.addEventListener("mouseup", ()=>clearTimeout(segT));
-  AN.segurou = () => { const s=segurou; segurou=false; return s; };
+  function bolhas(){ for(let i=0;i<46;i++){ const b=document.createElement("i"); b.className="an-bolha";
+    const sz=rnd(6,22); b.style.width=b.style.height=sz.toFixed(0)+"px"; b.style.left=rnd(2,98)+"vw";
+    b.style.animationDuration=rnd(2.4,4.2).toFixed(2)+"s"; b.style.animationDelay=rnd(0,1.4).toFixed(2)+"s"; b.style.setProperty("--sw", rnd(-40,40).toFixed(0)+"px");
+    document.body.appendChild(b); setTimeout(()=>b.remove(), 6000); } }
   // 6) a virada: contagem gigante dos últimos 10 segundos e chuva de fogos à meia-noite
   let viradaFeita=false;
   setInterval(()=>{
@@ -324,10 +360,13 @@
     const el=mk(`<div class="an-virada" aria-live="polite"><b></b></div>`); document.body.appendChild(el); const b=el.querySelector("b");
     const t=setInterval(()=>{ const s=Math.ceil((new Date(ANO(),0,1)-Date.now())/1000);
       if(s>0){ b.textContent=s; b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); }
-      else { clearInterval(t); b.textContent="FELIZ "+new Date().getFullYear()+"!"; b.className="feliz"; AN.virou=true;
+      else { clearInterval(t); b.textContent="FELIZ "+new Date().getFullYear()+"!"; b.className="feliz"; AN.virou=true; AN.achou("virada");
         let n=0; const f=setInterval(()=>{ AN.fogos(4); if(++n>=30) clearInterval(f); }, 900); confete(innerWidth/2, innerHeight/2, 120);
         setTimeout(()=>{ el.classList.add("out"); setTimeout(()=>el.remove(), 600); AN.duck(false,"virada"); }, 9000); } }, 200);
   }, 500);
 
   window.AN = AN;
+  // aplica já na abertura (no fim do arquivo: tudo acima já existe)
+  try{ if(window.__ANON) AN.set(true); }catch(e){ console.error(e); }
+  document.documentElement.classList.remove("anpre");
 })();

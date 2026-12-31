@@ -127,8 +127,30 @@ html.an2 .an-pop-txt{color:#3b2c14}
 @keyframes anToast{0%{opacity:0;transform:translate(-50%,20px)}10%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
 .an-rain{position:fixed;top:-50px;z-index:300;pointer-events:none;animation:anRain linear forwards}
 @keyframes anRain{to{transform:translateY(calc(100vh + 80px)) rotate(360deg)}}
-.an-wave{position:fixed;left:-30vw;bottom:0;width:30vw;height:16vh;z-index:300;pointer-events:none;border-radius:50% 50% 0 0;background:linear-gradient(180deg,rgba(143,211,255,.75),rgba(60,120,220,.55));box-shadow:0 -6px 0 rgba(255,255,255,.6);animation:anWave 2.6s ease-in-out forwards}
-@keyframes anWave{to{left:110vw}}
+.an-bolha{position:fixed;bottom:-30px;z-index:300;pointer-events:none;border-radius:50%;border:1.5px solid rgba(255,236,170,.85);background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.9) 0 18%,rgba(255,224,140,.25) 40%,rgba(255,214,110,.08) 70%);box-shadow:0 0 8px rgba(255,214,110,.45);animation:anBolha ease-in forwards}
+@keyframes anBolha{0%{transform:translate(0,0);opacity:0}10%{opacity:1}50%{transform:translate(var(--sw),-55vh)}100%{transform:translate(0,-110vh);opacity:.2}}
+/* cartão "Segredos da virada" no início */
+.an-seg{position:absolute;right:22px;top:22px;z-index:5;width:300px;border-radius:16px;border:1px solid rgba(243,201,105,.45);background:rgba(11,12,30,.82);backdrop-filter:blur(6px);box-shadow:0 10px 40px rgba(0,0,0,.45);color:var(--text);text-align:left}
+html.an2 .an-seg{background:rgba(252,244,226,.9);box-shadow:0 10px 30px rgba(90,60,10,.2)}
+.an-seg-h{display:flex;align-items:center;gap:8px;width:100%;padding:11px 14px;border:0;background:none;color:#ffd36b;font:700 13.5px Inter,sans-serif;cursor:pointer;letter-spacing:.3px}
+html.an2 .an-seg-h{color:#8a6418}
+.an-seg-h b{margin-left:auto;padding:2px 9px;border-radius:999px;background:rgba(243,201,105,.18);font-size:12px}
+.an-seg-h i{font-style:normal;transition:.2s;transform:rotate(-90deg)}
+.an-seg.open .an-seg-h i{transform:none}
+.an-seg-list{display:none;margin:0;padding:0 14px 12px 14px;list-style:none;counter-reset:s}
+.an-seg.open .an-seg-list{display:grid;gap:8px}
+.an-seg-list li{display:flex;gap:9px;font-size:12.5px;line-height:1.45;color:var(--muted)}
+.an-seg-list li .ic{flex:0 0 20px;font-size:15px}
+.an-seg-list li.ok{color:var(--text);opacity:.7}
+.an-seg-list li.novo{animation:anNovo 1.6s ease}
+@keyframes anNovo{0%,60%{background:rgba(243,201,105,.25)}100%{background:transparent}}
+.an-seg.todos{border-color:#f3c969;box-shadow:0 0 0 3px rgba(243,201,105,.2),0 10px 40px rgba(0,0,0,.45)}
+.an-lock{display:flex;gap:4px;margin-top:6px}
+.an-lock i{width:16px;height:8px;border-radius:4px;background:rgba(243,201,105,.15);border:1px solid rgba(243,201,105,.35);transition:.15s}
+.an-lock i.on{background:#ffd36b;box-shadow:0 0 8px #ffd36b}
+.an-lock.err{animation:anShake .35s}
+@keyframes anShake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+@media (max-width:1250px){.an-seg{position:fixed;right:14px;top:auto;bottom:14px;width:280px}}
 .an-virada{position:fixed;inset:0;z-index:350;display:flex;align-items:center;justify-content:center;pointer-events:none;background:radial-gradient(circle,rgba(2,2,12,.35),transparent 70%);transition:opacity .6s}
 .an-virada.out{opacity:0}
 .an-virada b{font-family:Cinzel,Georgia,serif;font-weight:900;font-size:220px;line-height:1;background:linear-gradient(180deg,#fff6dc,#f3c969 50%,#b8860b);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 40px rgba(243,201,105,.6))}
@@ -138,3 +160,7 @@ html.an2 .an-pop-txt{color:#3b2c14}
 /* controles de música e estilo do menu no dourado do Ano Novo */
 html.an .xmestilo button.on{background:linear-gradient(180deg,#f3c969,#b8860b)!important;color:#2a1c05!important;border-color:#f3c969!important}
 html.an .xmplayer,html.an .xmmusic{border-color:rgba(243,201,105,.45)!important}
+html.an #v-inicio{position:relative}
+.an-seg:not(.open){width:auto}
+.an-seg.novo0:not(.open){animation:anChama 2.2s ease-in-out infinite}
+@keyframes anChama{50%{box-shadow:0 0 0 4px rgba(243,201,105,.25),0 0 30px rgba(243,201,105,.45)}}
