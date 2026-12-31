@@ -278,7 +278,7 @@
   // aplica já na abertura, antes de mostrar a janela (o resto entra quando a tela terminar de carregar)
   window.addEventListener("load", ()=>{ setTimeout(()=>{ toggleBtn(); estiloBtn();
     try{ const e=S.opts.anEstilo; if((e==="claro"||e==="noite") && (e==="claro")!==AN.v2) AN.esboco(e==="claro"?2:1); }catch(e){}
-    if(AN.on){ popupAoAbrir(); AN.music.sync(); } }, 300); });
+    if(AN.on){ popupAoAbrir(); AN.music.sync(); renderSeg(); setTimeout(renderSeg, 2500); } }, 300); });
   document.addEventListener("visibilitychange", ()=>{ AN.minimized=document.hidden; AN.music.sync(); });
   // ---------- surpresas escondidas ----------
   const aviso = t => { try{ if(typeof toast==="function") return toast(t); }catch(e){} const el=mk(`<div class="an-toast">${t}</div>`); document.body.appendChild(el); setTimeout(()=>el.remove(), 3600); };
@@ -293,7 +293,7 @@
     ["ainda",   "⏳", "Tá com pressa? Clique na contagem antes da hora e escute."],
     ["copa",    "🏖️", "Ache o caminho pra Copacabana: monte o mapa e siga as coordenadas."],
   ];
-  const lerAchados = () => { let a=[]; try{ a=JSON.parse(localStorage.getItem("anEggs")||"[]"); }catch(e){} try{ if(Array.isArray(S.opts.anEggs)) a=[...new Set([...a, ...S.opts.anEggs])]; }catch(e){} const ok=new Set(SEG.map(x=>x[0])); return new Set(a.filter(x=>ok.has(x))); };
+  const lerAchados = () => { let a=[]; try{ if(Array.isArray(S.opts.anEggs)) a=S.opts.anEggs; else a=JSON.parse(localStorage.getItem("anEggs")||"[]"); }catch(e){ try{ a=JSON.parse(localStorage.getItem("anEggs")||"[]"); }catch(_){} } const ok=new Set(SEG.map(x=>x[0])); return new Set(a.filter(x=>ok.has(x))); };
   AN.achou = id => {
     const a=lerAchados(); if(a.has(id)){ renderSeg(); return; } a.add(id);
     try{ localStorage.setItem("anEggs", JSON.stringify([...a])); }catch(e){} try{ S.opts.anEggs=[...a]; save(); }catch(e){}
@@ -306,6 +306,7 @@
     const a=lerAchados();
     box.querySelector(".an-seg-n").textContent=`${a.size}/${SEG.length}`;
     box.classList.toggle("todos", a.size===SEG.length); box.classList.toggle("novo0", a.size===0);
+    const z=box.querySelector(".an-seg-zera"); if(z) z.style.display = a.size ? "" : "none";
     box.querySelector(".an-seg-list").innerHTML = SEG.map(([id,ic,dica])=>`<li class="${a.has(id)?"ok":""}${novo===id?" novo":""}"><span class="ic">${a.has(id)?"✅":ic}</span><span>${dica}${id==="copa"&&!a.has(id)?`<button class="an-mapa-btn" id="anMapaBtn">🗺️ Montar o mapa</button><span class="an-lock" id="anLock">${KON.map(()=>"<i></i>").join("")}</span>`:""}</span></li>`).join("");
     const mb=box.querySelector("#anMapaBtn"); if(mb) mb.onclick=()=>mapa();
     lockShow();
@@ -313,7 +314,8 @@
   function segCard(){
     const v=document.getElementById("v-inicio"); if(!v || document.getElementById("anSeg")) return;
     let aberto=false; try{ aberto = localStorage.getItem("anSegFechado")==="0"; }catch(e){} // começa fechado (só o título piscando)
-    const el=add(mk(`<div class="an-seg${aberto?" open":""}" id="anSeg"><button class="an-seg-h" title="Pistas dos segredos do Ano Novo">🎆 Segredos da virada <b class="an-seg-n"></b><i>▾</i></button><ol class="an-seg-list"></ol></div>`), v);
+    const el=add(mk(`<div class="an-seg${aberto?" open":""}" id="anSeg"><button class="an-seg-h" title="Pistas dos segredos do Ano Novo">🎆 Segredos da virada <b class="an-seg-n"></b><i>▾</i></button><ol class="an-seg-list"></ol><button class="an-seg-zera">🔁 Zerar os segredos</button></div>`), v);
+    el.querySelector(".an-seg-zera").onclick=()=>{ try{ localStorage.setItem("anEggs","[]"); S.opts.anEggs=[]; save(); }catch(e){} renderSeg(); aviso("Segredos zerados: boa caça!"); };
     el.querySelector(".an-seg-h").onclick=()=>{ el.classList.toggle("open"); try{ localStorage.setItem("anSegFechado", el.classList.contains("open")?"0":"1"); }catch(e){} };
     renderSeg();
   }

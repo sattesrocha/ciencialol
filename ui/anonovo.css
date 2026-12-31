@@ -209,3 +209,5 @@ html.an2 .an-mapa-dica{color:#8a6418}
 .an-board button.certa{box-shadow:inset 0 0 0 3px #2fd38a,0 2px 4px rgba(90,60,10,.35)}
 .an-board.feito{background:#f3c969}
 .an-board.feito button,.an-board.feito button.certa{box-shadow:none}
+.an-seg-zera{display:none;margin:0 14px 12px;padding:4px 10px;border-radius:999px;border:1px solid rgba(243,201,105,.35);background:none;color:var(--muted);font:600 11.5px Inter,sans-serif;cursor:pointer}
+.an-seg.open .an-seg-zera{display:inline-block}
