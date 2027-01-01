@@ -561,7 +561,7 @@ const (
 	lsOffX  = -5.0 / 1080  // o card do meio fica 5 px à esquerda do centro
 	// o card do LoL tem 255×465 (fileira de cima de 65 a 530, de baixo de 588 a 1052): o nosso
 	// card cobre exatamente esse espaço, com moldura própria
-	lsBoxW = 255.0 / 1080
+	lsBoxW = 259.0 / 1080
 	lsTop1 = 65.0 / 1080
 	lsTop2 = 588.0 / 1080
 	lsBoxH = 465.0 / 1080
@@ -709,6 +709,7 @@ func (c *ovCanvas) drawLoadingBox(x, y, w, h int, p ovPlayer, edge color.NRGBA, 
 	}
 	pad := c.px(12)
 	cx := x + w/2
+	c.drawSeal(cx, y, p.Pos, edge, strong)
 	// etiquetas no alto, por cima da arte
 	if len(p.Badges) > 0 && p.Ready {
 		xx, yy, lim, rows := x+pad, y+pad, x+w-pad, 0
