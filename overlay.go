@@ -73,7 +73,15 @@ type ldPlayer struct {
 	IsDead          bool     `json:"isDead"`
 	RespawnTimer    float64  `json:"respawnTimer"`
 	Items           []ldItem `json:"items"`
-	Scores          struct {
+	Runes           struct {
+		Keystone struct {
+			ID int `json:"id"`
+		} `json:"keystone"`
+		SecondaryRuneTree struct {
+			ID int `json:"id"`
+		} `json:"secondaryRuneTree"`
+	} `json:"runes"`
+	Scores struct {
 		Kills      int     `json:"kills"`
 		Deaths     int     `json:"deaths"`
 		Assists    int     `json:"assists"`
@@ -859,6 +867,9 @@ func (o *overlayApp) step() time.Duration {
 	}
 	// carregando até o jogo registrar o início da partida
 	loading := err != nil || !d.started()
+	if err == nil {
+		looks.setRunes(d) // runas de todo mundo pros cards da tela de carregamento
+	}
 	// animação: no começo da tela de carregamento ("analisando a partida") e quando a partida
 	// começa ("bom jogo"), uma vez cada por partida
 	if cfg.Loading && gw.Front {

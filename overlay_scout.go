@@ -59,6 +59,12 @@ type ovPlayer struct {
 	fetched time.Time
 	icon    image.Image // ícone do campeão (do próprio cliente do LoL)
 	tile    image.Image // arte do campeão (recorte quadrado da splash)
+
+	Skin, Spell1, Spell2 int            `json:"-"`
+	Rune, RuneSub        int            `json:"-"`
+	art                  image.Image    // arte vertical da skin (tela de carregamento)
+	spells               [2]image.Image // feitiços
+	runes                [2]image.Image // runa principal e caminho secundário
 }
 
 type ovBadge struct {
@@ -452,13 +458,14 @@ func (s *ovScout) aliasOf(c *lcuConn, id int) string {
 }
 
 type ovSeat struct {
-	Puuid   string
-	ChampID int
-	Team    int
-	Ally    bool
-	Me      bool
-	Pos     string
-	Name    string
+	Skin, Spell1, Spell2 int
+	Puuid                string
+	ChampID              int
+	Team                 int
+	Ally                 bool
+	Me                   bool
+	Pos                  string
+	Name                 string
 }
 
 // um passo, chamado pelo laço do overlay: atualiza quem está na partida e busca quem falta
@@ -517,6 +524,7 @@ func (s *ovScout) step(phase string) {
 			}
 		}
 		p.Puuid, p.ChampID, p.Team, p.Ally, p.Me = st.Puuid, st.ChampID, st.Team, st.Ally, st.Me
+		p.Skin, p.Spell1, p.Spell2 = st.Skin, st.Spell1, st.Spell2
 		if st.Pos != "" {
 			p.Pos = st.Pos
 		}
@@ -531,6 +539,17 @@ func (s *ovScout) step(phase string) {
 		l.Champ = s.champName(c, l.ChampID)
 	}
 	s.ensureIcons(c, list)
+	if phase != "ChampSelect" { // arte da skin, feitiços e runas pra tela de carregamento
+		looks.loadLists(c)
+		for _, l := range list {
+			looks.ensureArt(c, l.ChampID, l.Skin)
+			looks.ensureSpell(c, l.Spell1)
+			looks.ensureSpell(c, l.Spell2)
+			r := looks.runesOf(l.Name, l.Champ)
+			looks.ensurePerk(c, r[0])
+			looks.ensurePerk(c, r[1])
+		}
+	}
 	if len(need) > 0 {
 		go s.fetchAll(c, need)
 	}
@@ -602,6 +621,13 @@ func gameSeats(c *lcuConn, mePuuid string) ([]ovSeat, error) {
 		GameData struct {
 			TeamOne []map[string]any `json:"teamOne"`
 			TeamTwo []map[string]any `json:"teamTwo"`
+			Picks   []struct {
+				ChampionID int    `json:"championId"`
+				Skin       int    `json:"selectedSkinIndex"`
+				Spell1     int    `json:"spell1Id"`
+				Spell2     int    `json:"spell2Id"`
+				Puuid      string `json:"puuid"`
+			} `json:"playerChampionSelections"`
 		} `json:"gameData"`
 	}
 	if _, err := c.do("GET", "/lol-gameflow/v1/session", nil, &ss); err != nil {
@@ -626,6 +652,11 @@ func gameSeats(c *lcuConn, mePuuid string) ([]ovSeat, error) {
 			}
 			if mePuuid != "" && st.Puuid == mePuuid {
 				st.Me, myTeam = true, team
+			}
+			for _, pk := range ss.GameData.Picks { // skin e feitiços (pelo puuid; senão pelo campeão)
+				if (pk.Puuid != "" && pk.Puuid == st.Puuid) || (pk.Puuid == "" && pk.ChampionID == st.ChampID && st.ChampID > 0) {
+					st.Skin, st.Spell1, st.Spell2 = pk.Skin, pk.Spell1, pk.Spell2
+				}
 			}
 			out = append(out, st)
 		}
@@ -694,8 +725,10 @@ func (s *ovScout) store(id string, p *ovPlayer) {
 	for _, l := range s.list {
 		if l.Puuid == id {
 			champ, team, ally, me, pos, name := l.ChampID, l.Team, l.Ally, l.Me, l.Pos, l.Name
+			skin, s1, s2 := l.Skin, l.Spell1, l.Spell2
 			*l = *p
 			l.ChampID, l.Team, l.Ally, l.Me = champ, team, ally, me
+			l.Skin, l.Spell1, l.Spell2 = skin, s1, s2
 			if l.Pos == "" {
 				l.Pos = pos
 			}
@@ -727,6 +760,7 @@ func (s *ovScout) view() []ovPlayer {
 	for i, p := range ptrs {
 		p.makeBadges()
 		p.icon, p.tile = s.icons[p.ChampID], s.tiles[p.ChampID]
+		looks.attach(p)
 		out[i] = *p
 	}
 	return out
