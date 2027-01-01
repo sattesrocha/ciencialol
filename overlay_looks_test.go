@@ -59,3 +59,16 @@ func TestLoadingLook(t *testing.T) {
 		f.Close()
 	}
 }
+
+func BenchmarkLoadingFrame(b *testing.B) {
+	ps := demoPlayers()
+	for i := range ps {
+		ps[i].art = fakeArt(i)
+	}
+	f := ovFrame{W: 1920, H: 1080, Players: ps, Loading: true}
+	renderOverlay(f)
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		renderOverlay(f)
+	}
+}

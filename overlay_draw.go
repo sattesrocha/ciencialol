@@ -92,7 +92,7 @@ func (c *ovCanvas) free(f ovFrame, x, y, w, h int) (int, int) {
 	gap := c.px(6)
 	hits := func(r image.Rectangle) bool {
 		for n, o := range c.panels {
-			if n != "scout" && r.Overlaps(o.Inset(-gap + 1)) {
+			if n != "scout" && r.Overlaps(o.Inset(-gap+1)) {
 				return true
 			}
 		}
@@ -199,12 +199,25 @@ func (c *ovCanvas) box(x, y, w, h int, r, bw float64, fill, edge color.NRGBA) {
 	b := c.img.Bounds()
 	cx, cy := float64(x)+float64(w)/2, float64(y)+float64(h)/2
 	hx, hy := float64(w)/2, float64(h)/2
+	// miolo: longe dos cantos e da borda, a cor é só o preenchimento (sem conta de distância)
+	m := int(math.Ceil(math.Max(r, bw+1))) + 1
 	for py := y; py < y+h; py++ {
 		if py < b.Min.Y || py >= b.Max.Y {
 			continue
 		}
+		inRow := py >= y+m && py < y+h-m
 		for px := x; px < x+w; px++ {
 			if px < b.Min.X || px >= b.Max.X {
+				continue
+			}
+			if inRow && px >= x+m && px < x+w-m {
+				// trecho inteiro do miolo de uma vez
+				end := x + w - m
+				if end > b.Max.X {
+					end = b.Max.X
+				}
+				fillSpan(c.img, px, end, py, fill)
+				px = end - 1
 				continue
 			}
 			qx := math.Abs(float64(px)+0.5-cx) - (hx - r)
@@ -224,6 +237,25 @@ func (c *ovCanvas) box(x, y, w, h int, r, bw float64, fill, edge color.NRGBA) {
 	}
 }
 
+// pinta uma linha horizontal com uma cor (com transparência), em conta inteira
+func fillSpan(img *image.RGBA, x0, x1, y int, col color.NRGBA) {
+	a := uint32(col.A)
+	if a == 0 {
+		return
+	}
+	ia := 255 - a
+	r, g, bb := uint32(col.R)*a, uint32(col.G)*a, uint32(col.B)*a
+	i := img.PixOffset(x0, y)
+	for x := x0; x < x1; x++ {
+		p := img.Pix[i : i+4 : i+4]
+		p[0] = uint8((r + uint32(p[0])*ia + 127) / 255)
+		p[1] = uint8((g + uint32(p[1])*ia + 127) / 255)
+		p[2] = uint8((bb + uint32(p[2])*ia + 127) / 255)
+		p[3] = uint8((a*255 + uint32(p[3])*ia + 127) / 255)
+		i += 4
+	}
+}
+
 func clamp01(v float64) float64 { return math.Max(0, math.Min(1, v)) }
 
 func lerpC(a, b color.NRGBA, t float64) color.NRGBA {
@@ -233,12 +265,16 @@ func lerpC(a, b color.NRGBA, t float64) color.NRGBA {
 
 func blendPx(img *image.RGBA, x, y int, col color.NRGBA, cov float64) {
 	i := img.PixOffset(x, y)
-	a := float64(col.A) / 255 * cov
+	a := uint32(float64(col.A)*cov + 0.5)
+	if a == 0 {
+		return
+	}
+	ia := 255 - a
 	p := img.Pix[i : i+4 : i+4]
-	p[0] = uint8(math.Round(float64(col.R)*a + float64(p[0])*(1-a)))
-	p[1] = uint8(math.Round(float64(col.G)*a + float64(p[1])*(1-a)))
-	p[2] = uint8(math.Round(float64(col.B)*a + float64(p[2])*(1-a)))
-	p[3] = uint8(math.Round(255*a + float64(p[3])*(1-a)))
+	p[0] = uint8((uint32(col.R)*a + uint32(p[0])*ia + 127) / 255)
+	p[1] = uint8((uint32(col.G)*a + uint32(p[1])*ia + 127) / 255)
+	p[2] = uint8((uint32(col.B)*a + uint32(p[2])*ia + 127) / 255)
+	p[3] = uint8((a*255 + uint32(p[3])*ia + 127) / 255)
 }
 
 // etiqueta pequena com fundo; devolve a largura
@@ -422,44 +458,57 @@ func (c *ovCanvas) picture(src image.Image, x, y, w, h int, r float64, edge colo
 		iconCache[key] = im
 	}
 	iconMu.Unlock()
-	b := c.img.Bounds()
-	hx, hy := float64(w)/2, float64(h)/2
-	for py := 0; py < h; py++ {
-		dark := 0.0
-		if fade > 0 && py > h-fade {
-			dark = float64(py-(h-fade)) / float64(fade)
-			dark = dark * dark * 0.92
-		}
-		for px := 0; px < w; px++ {
-			X, Y := x+px, y+py
-			if X < b.Min.X || Y < b.Min.Y || X >= b.Max.X || Y >= b.Max.Y {
-				continue
+	// o resultado final (cantos, escurecido e borda) também fica guardado: nos próximos quadros
+	// é só copiar, em vez de refazer pixel a pixel (a tela de carregamento tem 10 artes grandes)
+	fkey := fmt.Sprintf("%s/%.1f/%v/%.1f/%d", key, r, edge, bw, fade)
+	iconMu.Lock()
+	fin, ok := finCache[fkey]
+	iconMu.Unlock()
+	if !ok {
+		fin = image.NewRGBA(image.Rect(0, 0, w, h))
+		hx, hy := float64(w)/2, float64(h)/2
+		for py := 0; py < h; py++ {
+			dark := 0.0
+			if fade > 0 && py > h-fade {
+				dark = float64(py-(h-fade)) / float64(fade)
+				dark = dark * dark * 0.92
 			}
-			qx := math.Abs(float64(px)+0.5-hx) - (hx - r)
-			qy := math.Abs(float64(py)+0.5-hy) - (hy - r)
-			d := math.Hypot(math.Max(qx, 0), math.Max(qy, 0)) + math.Min(math.Max(qx, qy), 0) - r
-			cov := clamp01(0.5 - d)
-			if cov <= 0 {
-				continue
-			}
-			i := im.PixOffset(px, py)
-			a := im.Pix[i+3]
-			if a == 0 {
-				continue
-			}
-			col := color.NRGBA{uint8(int(im.Pix[i]) * 255 / int(a)), uint8(int(im.Pix[i+1]) * 255 / int(a)), uint8(int(im.Pix[i+2]) * 255 / int(a)), a}
-			if dark > 0 {
-				col = lerpC(col, color.NRGBA{ovBg.R, ovBg.G, ovBg.B, 255}, dark)
-			}
-			if bw > 0 {
-				if t := clamp01(d + bw + 0.5); t > 0 {
-					col = lerpC(col, edge, t)
+			for px := 0; px < w; px++ {
+				qx := math.Abs(float64(px)+0.5-hx) - (hx - r)
+				qy := math.Abs(float64(py)+0.5-hy) - (hy - r)
+				d := math.Hypot(math.Max(qx, 0), math.Max(qy, 0)) + math.Min(math.Max(qx, qy), 0) - r
+				cov := clamp01(0.5 - d)
+				if cov <= 0 {
+					continue
 				}
+				i := im.PixOffset(px, py)
+				a := im.Pix[i+3]
+				if a == 0 {
+					continue
+				}
+				col := color.NRGBA{uint8(int(im.Pix[i]) * 255 / int(a)), uint8(int(im.Pix[i+1]) * 255 / int(a)), uint8(int(im.Pix[i+2]) * 255 / int(a)), a}
+				if dark > 0 {
+					col = lerpC(col, color.NRGBA{ovBg.R, ovBg.G, ovBg.B, 255}, dark)
+				}
+				if bw > 0 {
+					if t := clamp01(d + bw + 0.5); t > 0 {
+						col = lerpC(col, edge, t)
+					}
+				}
+				blendPx(fin, px, py, col, cov)
 			}
-			blendPx(c.img, X, Y, col, cov)
 		}
+		iconMu.Lock()
+		if len(finCache) > 120 {
+			finCache = map[string]*image.RGBA{}
+		}
+		finCache[fkey] = fin
+		iconMu.Unlock()
 	}
+	xdraw.Draw(c.img, image.Rect(x, y, x+w, y+h), fin, image.Point{}, xdraw.Over)
 }
+
+var finCache = map[string]*image.RGBA{}
 
 var ovGroupCol = []color.NRGBA{{192, 132, 252, 255}, {45, 212, 191, 255}, {251, 146, 60, 255}, {244, 114, 182, 255}}
 

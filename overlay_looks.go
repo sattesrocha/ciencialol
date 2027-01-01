@@ -21,11 +21,13 @@ type ovLooks struct {
 	getting map[string]bool
 	spellP  map[int]string // id -> caminho do ícone
 	perkP   map[int]string
-	runes   map[string][2]int // nome no jogo ou campeão -> runa principal, caminho secundário
+	runes   map[string][2]int      // nome no jogo ou campeão -> runa principal, caminho secundário
+	skins   map[int]map[int]string // campeão -> id da skin -> arte
+	mine    [2]int                 // suas runas, pela sua página ativa (antes de a partida responder)
 }
 
 var looks = &ovLooks{art: map[int]image.Image{}, spell: map[int]image.Image{}, perk: map[int]image.Image{},
-	getting: map[string]bool{}, runes: map[string][2]int{}}
+	getting: map[string]bool{}, runes: map[string][2]int{}, skins: map[int]map[int]string{}}
 
 func decodeImg(b []byte) image.Image {
 	if im, err := png.Decode(bytes.NewReader(b)); err == nil {
@@ -62,16 +64,25 @@ func (l *ovLooks) fetch(c *lcuConn, key string, path string, put func(image.Imag
 	}()
 }
 
+// listas de ícones (feitiços e runas): uma vez, em segundo plano
 func (l *ovLooks) loadLists(c *lcuConn) {
 	l.mu.Lock()
-	need := l.spellP == nil
+	need := l.spellP == nil && !l.getting["lists"]
 	if need {
-		l.spellP, l.perkP = map[int]string{}, map[int]string{}
+		l.getting["lists"] = true
 	}
 	l.mu.Unlock()
-	if !need {
-		return
+	if need {
+		go l.loadListsNow(c)
 	}
+}
+
+func (l *ovLooks) loadListsNow(c *lcuConn) {
+	defer func() {
+		l.mu.Lock()
+		delete(l.getting, "lists")
+		l.mu.Unlock()
+	}()
 	var sp []struct {
 		ID       int    `json:"id"`
 		IconPath string `json:"iconPath"`
@@ -89,8 +100,12 @@ func (l *ovLooks) loadLists(c *lcuConn) {
 		} `json:"styles"`
 	}
 	c.do("GET", "/lol-game-data/assets/v1/perkstyles.json", nil, &st)
+	if len(sp) == 0 { // cliente ainda carregando: tenta de novo depois
+		return
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.spellP, l.perkP = map[int]string{}, map[int]string{}
 	for _, s := range sp {
 		l.spellP[s.ID] = s.IconPath
 	}
@@ -99,9 +114,6 @@ func (l *ovLooks) loadLists(c *lcuConn) {
 	}
 	for _, s := range st.Styles {
 		l.perkP[s.ID] = s.IconPath
-	}
-	if len(sp) == 0 { // cliente ainda carregando: tenta de novo
-		l.spellP = nil
 	}
 }
 
@@ -112,48 +124,57 @@ func (l *ovLooks) ensureArt(c *lcuConn, champ, skin int) {
 	}
 	id := champ*1000 + skin
 	l.mu.Lock()
-	have := l.art[id] != nil
+	skip := l.art[id] != nil || l.getting["art"+itoa(id)] || l.getting["cj"+itoa(id)]
+	if !skip {
+		l.getting["cj"+itoa(id)] = true
+	}
 	l.mu.Unlock()
-	if have {
+	if skip {
 		return
 	}
+	// tudo em segundo plano: a lista de skins do campeão é grande e não pode segurar o resto
+	go func() {
+		path := l.artPath(c, champ, id)
+		l.mu.Lock()
+		delete(l.getting, "cj"+itoa(id))
+		l.mu.Unlock()
+		l.fetch(c, "art"+itoa(id), path, func(im image.Image) { l.art[id] = im })
+	}()
+}
+
+// caminho da arte da skin (cromas usam a da skin; sem achar, a padrão)
+func (l *ovLooks) artPath(c *lcuConn, champ, id int) string {
 	l.mu.Lock()
-	busy := l.getting["art"+itoa(id)]
+	paths := l.skins[champ]
 	l.mu.Unlock()
-	if busy { // já foi pedida (fetch marca e desmarca se falhar)
-		return
-	}
-	var ch struct {
-		Skins []struct {
-			ID             int    `json:"id"`
-			LoadScreenPath string `json:"loadScreenPath"`
-			Chromas        []struct {
-				ID int `json:"id"`
-			} `json:"chromas"`
-		} `json:"skins"`
-	}
-	if _, err := c.do("GET", "/lol-game-data/assets/v1/champions/"+itoa(champ)+".json", nil, &ch); err != nil {
-		return
-	}
-	path, base := "", ""
-	for _, s := range ch.Skins {
-		if s.ID == champ*1000 {
-			base = s.LoadScreenPath
+	if paths == nil {
+		var ch struct {
+			Skins []struct {
+				ID             int    `json:"id"`
+				LoadScreenPath string `json:"loadScreenPath"`
+				Chromas        []struct {
+					ID int `json:"id"`
+				} `json:"chromas"`
+			} `json:"skins"`
 		}
-		match := s.ID == id
-		for _, cr := range s.Chromas { // croma: usa a arte da skin
-			if cr.ID == id {
-				match = true
+		if _, err := c.do("GET", "/lol-game-data/assets/v1/champions/"+itoa(champ)+".json", nil, &ch); err != nil || len(ch.Skins) == 0 {
+			return ""
+		}
+		paths = map[int]string{}
+		for _, s := range ch.Skins {
+			paths[s.ID] = s.LoadScreenPath
+			for _, cr := range s.Chromas {
+				paths[cr.ID] = s.LoadScreenPath
 			}
 		}
-		if match {
-			path = s.LoadScreenPath
-		}
+		l.mu.Lock()
+		l.skins[champ] = paths
+		l.mu.Unlock()
 	}
-	if path == "" {
-		path = base
+	if p := paths[id]; p != "" {
+		return p
 	}
-	l.fetch(c, "art"+itoa(id), path, func(im image.Image) { l.art[id] = im })
+	return paths[champ*1000]
 }
 
 func (l *ovLooks) ensureSpell(c *lcuConn, id int) {
@@ -209,9 +230,42 @@ func (l *ovLooks) runesOf(name, champ string) [2]int {
 	return l.runes["c:"+strings.ToLower(champ)]
 }
 
+// suas runas saem da sua página ativa no cliente, sem esperar a partida
+func (l *ovLooks) loadMine(c *lcuConn) {
+	l.mu.Lock()
+	busy := l.getting["mine"]
+	l.getting["mine"] = true
+	l.mu.Unlock()
+	if busy {
+		return
+	}
+	go func() {
+		var pg struct {
+			SelectedPerkIds []int `json:"selectedPerkIds"`
+			SubStyleID      int   `json:"subStyleId"`
+		}
+		_, err := c.do("GET", "/lol-perks/v1/currentpage", nil, &pg)
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		if err == nil && len(pg.SelectedPerkIds) > 0 {
+			l.mine = [2]int{pg.SelectedPerkIds[0], pg.SubStyleID}
+		} else {
+			delete(l.getting, "mine")
+		}
+	}()
+}
+
+func (l *ovLooks) mineRunes() [2]int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.mine
+}
+
 func (l *ovLooks) reset() {
 	l.mu.Lock()
 	l.runes = map[string][2]int{}
+	l.mine = [2]int{}
+	delete(l.getting, "mine")
 	l.mu.Unlock()
 }
 
@@ -237,6 +291,9 @@ func itoa(n int) string {
 // coloca no jogador as imagens que já chegaram
 func (l *ovLooks) attach(p *ovPlayer) {
 	r := l.runesOf(p.Name, p.Champ)
+	if r[0] == 0 && p.Me {
+		r = l.mineRunes()
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	p.Rune, p.RuneSub = r[0], r[1]

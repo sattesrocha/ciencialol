@@ -841,7 +841,7 @@ func (o *overlayApp) step() time.Duration {
 	if !ok {
 		o.note("fase %s, janela do jogo não encontrada", ph)
 		o.hide()
-		return time.Second
+		return 300 * time.Millisecond // o card aparece logo que a janela abrir
 	}
 	if o.gameKey == "" {
 		o.mu.Lock()

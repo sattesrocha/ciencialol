@@ -297,6 +297,7 @@ func assignGroups(list []*ovPlayer, party map[string]bool) {
 
 type ovScout struct {
 	mu       sync.Mutex
+	stepAt   time.Time
 	conn     *lcuConn
 	cache    map[string]*ovPlayer // estatísticas por puuid
 	fetching map[string]bool
@@ -472,6 +473,13 @@ type ovSeat struct {
 func (s *ovScout) step(phase string) {
 	s.mu.Lock()
 	prev := s.phase
+	// o laço do overlay roda rápido na tela de carregamento; a lista de jogadores não precisa
+	// ser refeita a cada volta (cada vez são várias consultas ao cliente)
+	if prev == phase && len(s.list) > 0 && time.Since(s.stepAt) < 900*time.Millisecond {
+		s.mu.Unlock()
+		return
+	}
+	s.stepAt = time.Now()
 	s.phase = phase
 	s.mu.Unlock()
 	switch phase {
@@ -535,24 +543,35 @@ func (s *ovScout) step(phase string) {
 	}
 	s.list = list
 	s.mu.Unlock()
+	if len(need) > 0 { // estatísticas primeiro: é o que mais demora
+		go s.fetchAll(c, need)
+	}
 	for _, l := range list {
 		l.Champ = s.champName(c, l.ChampID)
 	}
-	s.ensureIcons(c, list)
-	if phase != "ChampSelect" { // arte da skin, feitiços e runas pra tela de carregamento
-		looks.loadLists(c)
-		for _, l := range list {
-			looks.ensureArt(c, l.ChampID, l.Skin)
-			looks.ensureSpell(c, l.Spell1)
-			looks.ensureSpell(c, l.Spell2)
-			r := looks.runesOf(l.Name, l.Champ)
-			looks.ensurePerk(c, r[0])
-			looks.ensurePerk(c, r[1])
+	// arte da skin, feitiços e runas da tela de carregamento: já vão sendo buscados na seleção
+	// (do seu time), pra estarem prontos quando o carregamento abrir
+	looks.loadLists(c)
+	if phase == "ChampSelect" {
+		if prev != phase {
+			looks.reset()
 		}
+	} else {
+		looks.loadMine(c)
 	}
-	if len(need) > 0 {
-		go s.fetchAll(c, need)
+	for _, l := range list {
+		looks.ensureArt(c, l.ChampID, l.Skin)
+		looks.ensureSpell(c, l.Spell1)
+		looks.ensureSpell(c, l.Spell2)
+		r := looks.runesOf(l.Name, l.Champ)
+		looks.ensurePerk(c, r[0])
+		looks.ensurePerk(c, r[1])
 	}
+	if l := looks.mineRunes(); l[0] != 0 {
+		looks.ensurePerk(c, l[0])
+		looks.ensurePerk(c, l[1])
+	}
+	s.ensureIcons(c, list)
 }
 
 func (s *ovScout) refreshParty(c *lcuConn) {
@@ -587,6 +606,9 @@ func champSelectSeats(c *lcuConn, mePuuid string) []ovSeat {
 		ChampionPickIntent int    `json:"championPickIntent"`
 		AssignedPosition   string `json:"assignedPosition"`
 		GameName           string `json:"gameName"`
+		SelectedSkinID     int    `json:"selectedSkinId"`
+		Spell1ID           int    `json:"spell1Id"`
+		Spell2ID           int    `json:"spell2Id"`
 	}
 	var cs struct {
 		MyTeam    []cell `json:"myTeam"`
@@ -605,8 +627,15 @@ func champSelectSeats(c *lcuConn, mePuuid string) []ovSeat {
 			if !ally && x.Puuid == "" && ch == 0 {
 				continue // inimigo escondido
 			}
-			out = append(out, ovSeat{Puuid: x.Puuid, ChampID: ch, Ally: ally, Me: x.Puuid != "" && x.Puuid == mePuuid,
-				Pos: posPT[x.AssignedPosition], Name: x.GameName})
+			st := ovSeat{Puuid: x.Puuid, ChampID: ch, Ally: ally, Me: x.Puuid != "" && x.Puuid == mePuuid,
+				Pos: posPT[x.AssignedPosition], Name: x.GameName}
+			if x.ChampionID != 0 { // campeão travado: já dá pra buscar a arte da skin e os feitiços
+				if k := x.SelectedSkinID - x.ChampionID*1000; k > 0 && k < 1000 {
+					st.Skin = k
+				}
+				st.Spell1, st.Spell2 = x.Spell1ID, x.Spell2ID
+			}
+			out = append(out, st)
 		}
 	}
 	add(cs.MyTeam, true)
