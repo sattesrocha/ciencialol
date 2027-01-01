@@ -641,25 +641,19 @@ const (
 )
 
 func (c *ovCanvas) drawLoadingBox(x, y, w, h int, p ovPlayer, edge color.NRGBA, strong bool) {
-	bw := math.Max(1, 1.2*c.s)
-	if strong {
-		bw = math.Max(2, 2*c.s)
-	} else {
-		edge = color.NRGBA{60, 88, 128, 255}
-	}
 	pad := c.px(9)
 	px, pw := x+c.px(4), w-c.px(8)
+	head := c.px(30)
 	// altura do que vai dentro; a caixa fica colada em cima da faixa de baixo do LoL (nome, feitiços, runas)
-	ph := pad + c.px(32+7+42+9+22) + pad
-	if len(p.Badges) > 0 {
+	ph := head + pad + c.px(42+9+22) + pad
+	if len(p.Badges) > 0 && p.Ready {
 		ph += c.px(24)
 	}
+	if !p.Ready {
+		ph = head + c.px(34)
+	}
 	py := y + int((lsPanTop+lsPanH)*float64(h)) - ph
-	c.box(px, py, pw, ph, 9*c.s, bw, color.NRGBA{7, 13, 26, 232}, edge)
-	cx := px + pw/2
-	tile := color.NRGBA{19, 34, 58, 255}
-	yy := py + pad
-	// elo numa faixa com a cor do elo; vitória na temporada à direita
+	// mesmo card dos painéis do app (Desempenho, Valor em itens): faixa de título com o traço na cor do elo
 	tier, rest := p.Rank, ""
 	if i := strings.IndexByte(p.Rank, ' '); i > 0 {
 		tier, rest = p.Rank[:i], p.Rank[i:]
@@ -671,28 +665,33 @@ func (c *ovCanvas) drawLoadingBox(x, y, w, h int, p ovPlayer, edge color.NRGBA, 
 	if !ok {
 		tc = ovDim
 	}
-	eh := c.px(32)
-	ebg, eedge := color.NRGBA{tc.R / 6, tc.G / 6, tc.B / 6, 255}, color.NRGBA{tc.R / 2, tc.G / 2, tc.B / 2, 255}
-	if !ok || (!p.Ready && !p.RankReady) {
-		ebg, eedge = tile, color.NRGBA{43, 69, 105, 255}
-	}
-	c.box(px+pad, yy, pw-2*pad, eh, 6*c.s, math.Max(1, c.s), ebg, eedge)
-	by := yy + eh/2 + c.px(5)
+	title := "Sem elo"
 	switch {
 	case !p.Ready && !p.RankReady:
-		c.textCenter(cx, by, "buscando…", 13, ovDim, false)
-		return
-	case !ok:
-		c.text(px+pad+c.px(9), by, "Sem elo", 14, ovDim, true)
-	default:
-		xx := px + pad + c.px(9)
-		xx += c.text(xx, by, c.fit(tier+rest, 14.5, true, pw/2), 14.5, tc, true)
-		c.text(xx, by, fmt.Sprintf(" %d PDL", p.LP), 11, ovBody, false)
+		title = "Buscando…"
+	case ok:
+		title = tier + rest
+	}
+	c.appCard(px, py, pw, ph, head, "", tc)
+	if strong { // você (dourado) ou grupo (cor do grupo): borda mais forte por cima
+		c.box(px, py, pw, ph, 10*c.s, math.Max(2, 2*c.s), color.NRGBA{}, edge)
+	}
+	tx := px + c.px(19)
+	hy := py + head/2 + c.px(5)
+	tx += c.text(tx, hy, c.fit(title, 13.5, true, pw/2), 13.5, tc, true)
+	if ok && (p.Ready || p.RankReady) {
+		c.text(tx, hy, fmt.Sprintf(" %d PDL", p.LP), 10.5, ovDim, false)
 	}
 	if p.SeasonWR >= 0 {
-		c.textRight(px+pw-pad-c.px(9), by, fmt.Sprintf("%d%% · %dj", p.SeasonWR, p.SeasonN), 11.5, wrCol(p.SeasonWR), true)
+		c.textRight(px+pw-pad, hy, fmt.Sprintf("%d%% · %dj", p.SeasonWR, p.SeasonN), 11, wrCol(p.SeasonWR), true)
 	}
-	yy += eh + c.px(7)
+	cx := px + pw/2
+	tile := appTile
+	yy := py + head + pad
+	if !p.Ready {
+		c.textCenter(cx, yy+c.px(14), "buscando histórico…", 11.5, ovDim, false)
+		return
+	}
 	// etiquetas (uma linha só)
 	if len(p.Badges) > 0 {
 		xx, lim := px+pad, px+pw-pad
