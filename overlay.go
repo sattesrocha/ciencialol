@@ -445,6 +445,7 @@ type overlayApp struct {
 	introGG    bool        // já tocou a do começo da partida ("bom jogo")
 	seenLive   bool        // a partida já começou (o jogo respondeu com o tempo andando)
 	introBusy  bool        // tocando agora
+	frontAt    time.Time   // desde quando a janela do jogo está na frente
 	isNatal    func() bool // tema de Natal ligado (neve na animação)
 }
 
@@ -465,6 +466,8 @@ func (o *overlayApp) playIntro(gw ovGameWin, hint string) {
 	s := float64(gw.H) / 1080
 	ovIntroVeil(gw, renderVeil(gw.W, gw.H))
 	t0 := time.Now()
+	diag("overlay: animação \"%s\" começou", hint)
+	var away time.Time
 	for {
 		real := float64(time.Since(t0).Milliseconds())
 		if real > introTotal {
@@ -472,8 +475,26 @@ func (o *overlayApp) playIntro(gw ovGameWin, hint string) {
 		}
 		t := introClock(real)
 		if g, ok := ovGameWindow(); !ok || !g.Front {
-			return // saiu do jogo: para a animação na hora
+			// o jogo perde o foco por instantes enquanto a janela abre: só para se ficar fora mais de 1 s
+			if away.IsZero() {
+				away = time.Now()
+			} else if time.Since(away) > time.Second {
+				if real < introHoldAt { // mal apareceu: toca de novo quando o jogo voltar
+					o.mu.Lock()
+					if hint == "bom jogo" {
+						o.introGG = false
+					} else {
+						o.introDone = false
+					}
+					o.mu.Unlock()
+				}
+				diag("overlay: animação parou (jogo fora de foco)")
+				return
+			}
+			time.Sleep(30 * time.Millisecond)
+			continue
 		}
+		away = time.Time{}
 		img := renderIntro(t, r.Dx(), r.Dy(), s, natal, hint)
 		ovIntroFrame(gw.X+r.Min.X, gw.Y+r.Min.Y, img, uint8(introVeil(t)*255))
 		if d := 30*time.Millisecond - time.Since(t0.Add(time.Duration(real)*time.Millisecond)); d > 0 {
@@ -872,7 +893,13 @@ func (o *overlayApp) step() time.Duration {
 	}
 	// animação: no começo da tela de carregamento ("analisando a partida") e quando a partida
 	// começa ("bom jogo"), uma vez cada por partida
-	if cfg.Loading && gw.Front {
+	if gw.Front && o.frontAt.IsZero() {
+		o.frontAt = time.Now()
+	} else if !gw.Front {
+		o.frontAt = time.Time{}
+	}
+	// a janela do jogo acabou de abrir: espera ela ficar na frente por um instante antes da animação
+	if cfg.Loading && gw.Front && time.Since(o.frontAt) > 700*time.Millisecond {
 		o.mu.Lock()
 		hint := ""
 		switch {
@@ -891,7 +918,7 @@ func (o *overlayApp) step() time.Duration {
 		}
 	}
 	o.mu.Lock()
-	busy := o.introBusy
+	busy := o.introBusy || (cfg.Loading && loading && gw.Front && !o.introDone) // esperando a animação começar
 	o.mu.Unlock()
 	if busy {
 		return 80 * time.Millisecond

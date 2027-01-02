@@ -265,6 +265,12 @@ func lerpC(a, b color.NRGBA, t float64) color.NRGBA {
 
 func blendPx(img *image.RGBA, x, y int, col color.NRGBA, cov float64) {
 	i := img.PixOffset(x, y)
+	if !(cov > 0) { // também pega NaN
+		return
+	}
+	if cov > 1 {
+		cov = 1
+	}
 	a := uint32(float64(col.A)*cov + 0.5)
 	if a == 0 {
 		return
